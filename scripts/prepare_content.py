@@ -351,6 +351,21 @@ def main():
 
     neutralize_missing_refs(game)
 
+    # "NewYorkA.D..sff" contains "..", which the browser zip filesystem
+    # treats as a parent-directory reference, so the file is never found.
+    # Rename it and update the stage reference.
+    stages_dir = os.path.join(game, "stages")
+    old_sff = os.path.join(stages_dir, "NewYorkA.D..sff")
+    if os.path.exists(old_sff):
+        os.rename(old_sff, os.path.join(stages_dir, "NewYorkAD.sff"))
+        stage_def = os.path.join(stages_dir, "NewYorkA.D._1.1NoZoom.def")
+        with open(stage_def, encoding="utf-8", errors="replace") as f:
+            text = f.read()
+        text = text.replace("NewYorkA.D..sff", "NewYorkAD.sff")
+        with open(stage_def, "w", encoding="utf-8") as f:
+            f.write(text)
+        print("Renamed NewYorkA.D..sff -> NewYorkAD.sff")
+
     # Keep the original credits inside the shipped content.
     for name in ("Credits.txt", "README AND CREDITS.txt"):
         src = os.path.join(game, name)
