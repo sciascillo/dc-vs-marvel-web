@@ -383,6 +383,36 @@ def main():
             f.write(text)
         print("Guarded startPreloads() call in external/script/main.lua")
 
+    # Same version skew: the newer scripts expect motif portrait anim
+    # values as a list, but the pinned engine exposes a single number
+    # (-1 for none), so f_animList() crashes with "bad argument #1 to
+    # ipairs (table expected, got number)" at main.lua:763 during boot
+    # preload. Normalize a numeric anim to a one-entry list (or empty
+    # when negative), and guard f_sprList() against a non-table spr.
+    with open(main_lua, encoding="utf-8", errors="replace") as f:
+        text = f.read()
+    anim_old = ("local function f_animList(anims)\n"
+                "\tlocal t = {}\n"
+                "\tfor _, a in ipairs(anims) do\n")
+    anim_new = ("local function f_animList(anims)\n"
+                "\tlocal t = {}\n"
+                "\tif type(anims) == 'number' then\n"
+                "\t\tif anims >= 0 then table.insert(t, anims) end\n"
+                "\t\treturn t\n"
+                "\tend\n"
+                "\tif type(anims) ~= 'table' then return t end\n"
+                "\tfor _, a in ipairs(anims) do\n")
+    spr_old = "\tlocal spr = params.spr\n\tfor i = 1, #spr - 1, 2 do\n"
+    spr_new = ("\tlocal spr = params.spr\n"
+               "\tif type(spr) ~= 'table' then return t end\n"
+               "\tfor i = 1, #spr - 1, 2 do\n")
+    if anim_old in text or spr_old in text:
+        text = text.replace(anim_old, anim_new, 1)
+        text = text.replace(spr_old, spr_new, 1)
+        with open(main_lua, "w", encoding="utf-8") as f:
+            f.write(text)
+        print("Normalized numeric portrait anim in external/script/main.lua")
+
     # Keep the original credits inside the shipped content.
     for name in ("Credits.txt", "README AND CREDITS.txt"):
         src = os.path.join(game, name)
