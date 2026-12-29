@@ -57,6 +57,172 @@ def download(dest):
         raise SystemExit("Archive size/SHA-256 mismatch, refusing to continue")
 
 
+def neutralize_missing_refs(game):
+    """Blank or repair remaining references to files absent from the archive.
+
+    Desktop Ikemen/Windows tolerates missing storyboard/BGM files, wrong-case
+    filenames and backslash paths; the WASM preload (case-sensitive virtual
+    filesystem) panics on them with "Failed to start / Engine exited with
+    code 1" before the title screen. Only references that cannot resolve to
+    a shipped file are touched.
+    """
+    # select.def stage paths use Windows backslashes (stages\Foo.def).
+    select_def = os.path.join(game, "data", "select.def")
+    with open(select_def, encoding="utf-8", errors="replace") as f:
+        text = f.read()
+    fixed = text.replace("stages\\", "stages/")
+    if fixed != text:
+        print("Normalized backslash stage paths in select.def")
+        with open(select_def, "w", encoding="utf-8") as f:
+            f.write(fixed)
+
+    # Character .def files: blank intro/ending storyboards whose file is not
+    # in the character folder (19 of 42 chars point at missing ending.def /
+    # intro.def), and fix wrong-case file references (e.g. She-Hulk st5 =
+    # confing.cns vs shipped Confing.cns).
+    chars_dir = os.path.join(game, "chars")
+    story_blanked = case_fixed = 0
+    for name in os.listdir(chars_dir):
+        char_dir = os.path.join(chars_dir, name)
+        if not os.path.isdir(char_dir):
+            continue
+        files = {f.lower(): f for f in os.listdir(char_dir)}
+        for fn in os.listdir(char_dir):
+            if not fn.lower().endswith(".def"):
+                continue
+            path = os.path.join(char_dir, fn)
+            with open(path, encoding="utf-8", errors="replace") as f:
+                lines = f.read().splitlines(keepends=True)
+            out = []
+            for line in lines:
+                code, sep, comment = line.partition(";")
+                m = re.match(r"(\s*(?:intro|ending)\.storyboard\s*=\s*)(\S+)", code, re.I)
+                if m and not os.path.exists(os.path.join(char_dir, m.group(2))):
+                    story_blanked += 1
+                    line = m.group(1) + ("\n" if line.endswith("\n") else "")
+                    out.append(line)
+                    continue
+                m = re.match(r"(\s*[\w.]+\s*=\s*)([^\s;/\\]+\."
+                             r"(?:def|sff|snd|air|cns|cmd|cma|act|st|dat|mp3|ogg))\s*$",
+                             code.strip(), re.I)
+                if m:
+                    value = m.group(2)
+                    # Filenames with spaces (e.g. "She-Hulk VSD.sff") do not
+                    # match the regex above and are left untouched.
+                    if (not os.path.exists(os.path.join(char_dir, value))
+                            and value.lower() in files):
+                        case_fixed += 1
+                        indent = line[:len(line) - len(line.lstrip())]
+                        key = code.split("=", 1)[0].strip()
+                        line = f"{indent}{key} = {files[value.lower()]}"
+                        if sep:
+                            line += f" ;{comment.rstrip()}"
+                        line += "\n"
+                out.append(line)
+            with open(path, "w", encoding="utf-8") as f:
+                f.writelines(out)
+    print(f"Blanked {story_blanked} missing character storyboards, "
+          f"fixed {case_fixed} wrong-case character file references")
+
+    # Stage attachedChar with wrong case (interactivestageChar.def vs
+    # shipped interactivestagechar.def).
+    stages_dir = os.path.join(game, "stages")
+    attached_fixed = 0
+    for fn in os.listdir(stages_dir):
+        if not fn.lower().endswith(".def"):
+            continue
+        path = os.path.join(stages_dir, fn)
+        with open(path, encoding="utf-8", errors="replace") as f:
+            text = f.read()
+        def fix_attached(m):
+            nonlocal attached_fixed
+            value = m.group(2).replace("\\", "/")
+            if os.path.exists(os.path.join(stages_dir, value)):
+                return m.group(0)
+            sub, _, base = value.rpartition("/")
+            sub_dir = os.path.join(stages_dir, sub) if sub else stages_dir
+            if os.path.isdir(sub_dir):
+                for cand in os.listdir(sub_dir):
+                    if cand.lower() == base.lower():
+                        attached_fixed += 1
+                        return m.group(1) + (f"{sub}/{cand}" if sub else cand)
+            return m.group(0)
+        text = re.sub(r"(?im)^(\s*attachedChar\s*=\s*)([^\s;]+)", fix_attached, text)
+        with open(path, "w", encoding="utf-8") as f:
+            f.write(text)
+    print(f"Fixed {attached_fixed} stage attachedChar references")
+
+    # Alternate motif data/ikemen1 (shipped but unused): its BGM files
+    # (sound/Title.mp3 etc.) and gameover storyboard are absent, and its
+    # logo/credits videos live under video/, not next to the .def.
+    ikemen1 = os.path.join(game, "data", "ikemen1")
+    motif_fixed = 0
+    if os.path.isdir(ikemen1):
+        for fn in os.listdir(ikemen1):
+            if not fn.lower().endswith(".def"):
+                continue
+            path = os.path.join(ikemen1, fn)
+            with open(path, encoding="utf-8", errors="replace") as f:
+                lines = f.read().splitlines(keepends=True)
+            out = []
+            for line in lines:
+                code = line.split(";", 1)[0]
+                m = re.match(r"(\s*([\w.]+)\s*=\s*)(\S+)", code)
+                if m:
+                    key, value = m.group(2).lower(), m.group(3).replace("\\", "/")
+                    exists = (os.path.exists(os.path.join(game, value))
+                              or os.path.exists(os.path.join(ikemen1, value))
+                              or os.path.exists(os.path.join(game, "data", value))
+                              or os.path.exists(os.path.join(game, "font", value)))
+                    if not exists and (key == "bgm" or key.endswith(".bgm")
+                                       or key.endswith("storyboard")):
+                        motif_fixed += 1
+                        line = m.group(1) + ("\n" if line.endswith("\n") else "")
+                    elif (key == "path" and not exists
+                          and os.path.exists(os.path.join(game, "video", value))):
+                        motif_fixed += 1
+                        line = m.group(1) + f"video/{value}" + \
+                            ("\n" if line.endswith("\n") else "")
+                out.append(line)
+            with open(path, "w", encoding="utf-8") as f:
+                f.writelines(out)
+    print(f"Neutralized {motif_fixed} missing ikemen1 motif references")
+
+    # Font .def files: wrong-case sprite (pixel.sff vs Pixel.sff) and
+    # Windows system fonts that are not shipped (arial.ttf, msgothic.ttc)
+    # point at the shipped Open Sans instead.
+    font_fixed = 0
+    for font_dir in (os.path.join(game, "font"),
+                     os.path.join(game, "data", "ikemen1", "fonts")):
+        if not os.path.isdir(font_dir):
+            continue
+        files = {f.lower(): f for f in os.listdir(font_dir)}
+        for fn in os.listdir(font_dir):
+            if not fn.lower().endswith(".def"):
+                continue
+            path = os.path.join(font_dir, fn)
+            with open(path, encoding="utf-8", errors="replace") as f:
+                text = f.read()
+            def fix_font(m):
+                nonlocal font_fixed
+                value = m.group(2)
+                if os.path.exists(os.path.join(font_dir, value)):
+                    return m.group(0)
+                if value.lower() in files:
+                    font_fixed += 1
+                    return m.group(1) + files[value.lower()]
+                fallback = os.path.join(game, "font", "Open_Sans",
+                                        "OpenSans-Regular.ttf")
+                if value.lower().endswith((".ttf", ".ttc")) and os.path.exists(fallback):
+                    font_fixed += 1
+                    return m.group(1) + "Open_Sans/OpenSans-Regular.ttf"
+                return m.group(0)
+            text = re.sub(r"(?im)^(\s*File\s*=\s*)([^\s;]+)", fix_font, text)
+            with open(path, "w", encoding="utf-8") as f:
+                f.write(text)
+    print(f"Fixed {font_fixed} font file references")
+
+
 def main():
     fiiight = os.path.abspath(sys.argv[1])
     work = os.path.abspath("work-ci")
@@ -112,6 +278,7 @@ def main():
         with open(path, "w", encoding="utf-8") as f:
             f.write(text)
     print(f"Normalized {fixed} stage sprite paths")
+
     # mugen.cfg points StartStage at a stage that is not in the archive.
     cfg = os.path.join(game, "data", "mugen.cfg")
     with open(cfg, encoding="utf-8", errors="replace") as f:
@@ -181,6 +348,8 @@ def main():
             with open(path, "w", encoding="utf-8") as f:
                 f.write(text)
     print(f"Fixed {pal_fixed} character palette references")
+
+    neutralize_missing_refs(game)
 
     # Keep the original credits inside the shipped content.
     for name in ("Credits.txt", "README AND CREDITS.txt"):
