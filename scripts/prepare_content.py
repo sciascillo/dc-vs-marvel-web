@@ -112,6 +112,13 @@ def main():
         with open(path, "w", encoding="utf-8") as f:
             f.write(text)
     print(f"Normalized {fixed} stage sprite paths")
+    # mugen.cfg points StartStage at a stage that is not in the archive.
+    cfg = os.path.join(game, "data", "mugen.cfg")
+    with open(cfg, encoding="utf-8", errors="replace") as f:
+        cfg_text = f.read()
+    cfg_text = cfg_text.replace("stages/metropolis.def", "stages/Metropolisroof.def")
+    with open(cfg, "w", encoding="utf-8") as f:
+        f.write(cfg_text)
     # Keep the original credits inside the shipped content.
     for name in ("Credits.txt", "README AND CREDITS.txt"):
         src = os.path.join(game, name)
