@@ -1,3 +1,5 @@
+<p align="center"><img src="assets/ultimate-fight-logo.png" alt="Ultimate Fight" width="480"></p>
+
 # DC vs Marvel — Web (Ikemen GO WASM)
 
 Porting web giocabile nel browser di **DC vs Marvel: IkemenB**, picchiaduro
