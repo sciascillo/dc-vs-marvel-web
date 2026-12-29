@@ -119,6 +119,69 @@ def main():
     cfg_text = cfg_text.replace("stages/metropolis.def", "stages/Metropolisroof.def")
     with open(cfg, "w", encoding="utf-8") as f:
         f.write(cfg_text)
+
+    # The WASM preload panics on references to files that are not in the
+    # archive, where desktop Ikemen tolerates them. Neutralize them:
+    # - stage bgmusic pointing at missing files -> blank
+    # - mugen.cfg music plugins backed by Windows .dll files -> comment out
+    # - character palette references with wrong name/case -> real filename
+    blanked = 0
+    for fn in os.listdir(stages_dir):
+        if not fn.lower().endswith(".def"):
+            continue
+        path = os.path.join(stages_dir, fn)
+        with open(path, encoding="utf-8", errors="replace") as f:
+            lines = f.read().splitlines(keepends=True)
+        out = []
+        for line in lines:
+            m = re.match(r"(\s*bgmusic\s*=\s*)([^\s;]+)", line, re.I)
+            if m:
+                value = m.group(2).replace("\\", "/")
+                if not os.path.exists(os.path.join(game, value)):
+                    blanked += 1
+                    line = m.group(1) + "\n"
+            out.append(line)
+        with open(path, "w", encoding="utf-8") as f:
+            f.writelines(out)
+    print(f"Blanked {blanked} missing stage bgmusic references")
+
+    with open(cfg, encoding="utf-8", errors="replace") as f:
+        cfg_lines = f.read().splitlines(keepends=True)
+    cfg_lines = [
+        (";" + line) if re.match(r"\s*plugin\s*=.*\.dll", line, re.I) else line
+        for line in cfg_lines
+    ]
+    with open(cfg, "w", encoding="utf-8") as f:
+        f.writelines(cfg_lines)
+
+    chars_dir = os.path.join(game, "chars")
+    pal_fixed = 0
+    for name in os.listdir(chars_dir):
+        char_dir = os.path.join(chars_dir, name)
+        if not os.path.isdir(char_dir):
+            continue
+        files = {f.lower(): f for f in os.listdir(char_dir)}
+        for fn in os.listdir(char_dir):
+            if not fn.lower().endswith(".def"):
+                continue
+            path = os.path.join(char_dir, fn)
+            with open(path, encoding="utf-8", errors="replace") as f:
+                text = f.read()
+            def fix_pal(m):
+                nonlocal pal_fixed
+                value = m.group(2)
+                if os.path.exists(os.path.join(char_dir, value)):
+                    return m.group(0)
+                for cand in (value.lower(), "pal" + value.lower()):
+                    if cand in files:
+                        pal_fixed += 1
+                        return m.group(1) + files[cand]
+                return m.group(0)
+            text = re.sub(r"(?im)^(\s*pal\d+\s*=\s*)([^\s;]+)", fix_pal, text)
+            with open(path, "w", encoding="utf-8") as f:
+                f.write(text)
+    print(f"Fixed {pal_fixed} character palette references")
+
     # Keep the original credits inside the shipped content.
     for name in ("Credits.txt", "README AND CREDITS.txt"):
         src = os.path.join(game, name)
