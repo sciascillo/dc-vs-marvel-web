@@ -366,6 +366,23 @@ def main():
             f.write(text)
         print("Renamed NewYorkA.D..sff -> NewYorkAD.sff")
 
+    # The game scripts are newer than the pinned WASM engine: main.lua
+    # calls startPreloads(), a binding this engine build does not expose,
+    # crashing boot with "attempt to call a non-function object" at
+    # main.lua:963. Guard the call; queueCharPreload/queueStagePreload do
+    # exist, so f_startPreloads() still queues/materializes as before.
+    main_lua = os.path.join(game, "external", "script", "main.lua")
+    with open(main_lua, encoding="utf-8", errors="replace") as f:
+        text = f.read()
+    if "\tstartPreloads()\n" in text:
+        text = text.replace(
+            "\tstartPreloads()\n",
+            "\tif type(startPreloads) == 'function' then startPreloads() end\n",
+            1)
+        with open(main_lua, "w", encoding="utf-8") as f:
+            f.write(text)
+        print("Guarded startPreloads() call in external/script/main.lua")
+
     # Keep the original credits inside the shipped content.
     for name in ("Credits.txt", "README AND CREDITS.txt"):
         src = os.path.join(game, name)
