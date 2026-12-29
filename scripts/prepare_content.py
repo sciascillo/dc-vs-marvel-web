@@ -89,6 +89,29 @@ def main():
         with open(select_def, "w", encoding="utf-8") as f:
             f.writelines(kept)
 
+    # The WASM preload resolves stage sprite paths from the game root, unlike
+    # desktop Ikemen which also accepts bare filenames next to the stage .def.
+    # Normalize "spr = Foo.sff" to "spr = stages/Foo.sff" (and backslashes).
+    stages_dir = os.path.join(game, "stages")
+    fixed = 0
+    for fn in os.listdir(stages_dir):
+        if not fn.lower().endswith(".def"):
+            continue
+        path = os.path.join(stages_dir, fn)
+        with open(path, encoding="utf-8", errors="replace") as f:
+            text = f.read()
+        def fix_spr(m):
+            nonlocal fixed
+            value = m.group(2).strip().replace("\\", "/")
+            if "/" not in value and os.path.exists(os.path.join(stages_dir, value)):
+                fixed += 1
+                return f"{m.group(1)}stages/{value}"
+            return m.group(0)
+        text = re.sub(r"(?im)^(\s*spr\s*=\s*)([^\s;]+)", fix_spr, text)
+        text = re.sub(r"(?im)^(\s*bgmusic\s*=\s*sound)\\", r"\1/", text)
+        with open(path, "w", encoding="utf-8") as f:
+            f.write(text)
+    print(f"Normalized {fixed} stage sprite paths")
     # Keep the original credits inside the shipped content.
     for name in ("Credits.txt", "README AND CREDITS.txt"):
         src = os.path.join(game, name)
