@@ -413,6 +413,27 @@ def main():
             f.write(text)
         print("Normalized numeric portrait anim in external/script/main.lua")
 
+    # Same version skew: the newer scripts call animSetTrans() with
+    # params.trans / params.alpha, but the pinned engine exposes neither
+    # the binding nor those motif fields, so portrait materialization
+    # crashes with "attempt to index a non-table object(nil) with key
+    # '1'" at main.lua:832. Guard every animSetTrans() call in main.lua
+    # and start.lua (char portrait, stage portrait, select portrait).
+    trans_old = "animSetTrans(a, params.trans, params.alpha[1], params.alpha[2])"
+    trans_new = ("if type(animSetTrans) == 'function' "
+                 "and type(params.alpha) == 'table' then "
+                 "animSetTrans(a, params.trans, params.alpha[1], "
+                 "params.alpha[2]) end")
+    for lua_name in ("main.lua", "start.lua"):
+        lua_path = os.path.join(game, "external", "script", lua_name)
+        with open(lua_path, encoding="utf-8", errors="replace") as f:
+            text = f.read()
+        if trans_old in text:
+            text = text.replace(trans_old, trans_new)
+            with open(lua_path, "w", encoding="utf-8") as f:
+                f.write(text)
+            print(f"Guarded animSetTrans() calls in external/script/{lua_name}")
+
     # Keep the original credits inside the shipped content.
     for name in ("Credits.txt", "README AND CREDITS.txt"):
         src = os.path.join(game, name)
