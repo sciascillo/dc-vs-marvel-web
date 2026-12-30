@@ -434,6 +434,23 @@ def main():
                 f.write(text)
             print(f"Guarded animSetTrans() calls in external/script/{lua_name}")
 
+# Same version skew: start.lua calls motifIsInherited(), a binding
+    # the pinned engine does not expose, crashing portrait drawing with
+    # "attempt to call a non-function object" at start.lua:797. The
+    # motif defines p1/p2 face offsets explicitly (not inherited), so
+    # treat a missing binding as "not inherited" to keep the original
+    # positioning (pos + offset, no per-member spacing added).
+    start_lua = os.path.join(game, "external", "script", "start.lua")
+    with open(start_lua, encoding="utf-8", errors="replace") as f:
+        text = f.read()
+    inherited_old = "if offsetKey and not motifIsInherited(offsetKey) then"
+    inherited_new = ("if offsetKey and (type(motifIsInherited) ~= 'function' "
+                     "or not motifIsInherited(offsetKey)) then")
+    if inherited_old in text:
+        text = text.replace(inherited_old, inherited_new, 1)
+        with open(start_lua, "w", encoding="utf-8") as f:
+            f.write(text)
+        print("Guarded motifIsInherited() call in external/script/start.lua")
     # Keep the original credits inside the shipped content.
     for name in ("Credits.txt", "README AND CREDITS.txt"):
         src = os.path.join(game, name)
