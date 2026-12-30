@@ -586,8 +586,16 @@ def main():
                     continue
                 m = key_re.match(line)
                 if m and section:
+                    text = line.strip()
+                    # Enter (= start button "s") must confirm in every
+                    # menu, as Francesco expects; base defaults only
+                    # list a/b/c/x/y/z and reserve s for hiscore.
+                    if m.group(1).lower().endswith("done.key"):
+                        text = text + ", s"
+                    elif m.group(1).lower().endswith("hiscore.key"):
+                        text = text.replace("= s", "= d")
                     defaults.setdefault(section, []).append(
-                        (m.group(1).lower(), line.strip()))
+                        (m.group(1).lower(), text))
         with open(system_def, encoding="utf-8", errors="replace") as f:
             sys_lines = f.read().splitlines()
         existing = set()
@@ -622,6 +630,13 @@ def main():
             out.append(f"[{sec.title()}]")
             out.extend(items)
             inserted += 1
+        # Title menu sits too low (pos y=158, spacing 16, 5 visible
+        # items -> last item past the 240p bottom, OPTIONS cut live
+        # 2026-12-30). Lift and tighten it inside the frame.
+        out = [re.sub(r"^(\s*menu\.pos\s*=\s*159\s*,\s*)158\s*$",
+                      r"\g<1>138", ln) for ln in out]
+        out = [re.sub(r"^(\s*menu\.item\.spacing\s*=\s*0\s*,\s*)16\s*$",
+                      r"\g<1>14", ln) for ln in out]
         with open(system_def, "w", encoding="utf-8") as f:
             f.write("\n".join(out) + "\n")
         total = sum(len(v) for v in defaults.values())
@@ -741,10 +756,17 @@ def main():
         html = html.replace(
             "width: min(100vw, calc(100vh * 16 / 9));",
             "width: min(960px, 100vw, calc((100vh - 28px) * 4 / 3));")
+        # NOTE: margin-bottom on the canvas made the flex stage
+        # overflow by 28px and crop ~14px top+bottom (OPTIONS/select
+        # bottom/HUD cut live 2026-12-30). Reserve the footer strip
+        # with stage padding instead.
         html = html.replace(
             "height: min(100vh, calc(100vw * 9 / 16));",
-            "height: min(720px, calc(100vh - 28px), calc(100vw * 3 / 4));"
-            "\n\t\tmargin-bottom: 28px;")
+            "height: min(720px, calc(100vh - 28px), calc(100vw * 3 / 4));")
+        html = html.replace(
+            "#stage {\n\t\tposition: fixed;\n\t\tinset: 0;",
+            "#stage {\n\t\tposition: fixed;\n\t\tinset: 0;\n"
+            "\t\tbox-sizing: border-box;\n\t\tpadding-bottom: 28px;")
         html = html.replace(
             '<canvas id="ikemen-canvas" width="1280" height="720">',
             '<canvas id="ikemen-canvas" width="960" height="720">')
@@ -755,7 +777,8 @@ def main():
             "var k=localStorage.key(i);"
             "if(k&&k.indexOf('save/config.ini')>=0){"
             "var v=atob(localStorage.getItem(k)||'');"
-            "if(v.indexOf('ikemen1')>=0||/GameWidth\\s*=\\s*1280/.test(v))"
+            "if(v.indexOf('ikemen1')>=0||/GameWidth\\s*=\\s*1280/.test(v)"
+            "||!/BootLoadingMode\\s*=\\s*2/.test(v))"
             "localStorage.removeItem(k);}}}catch(e){}</script>\n")
         if "save/config.ini" not in html:
             html = html.replace('<script src="wasm_exec.js"></script>',
@@ -800,6 +823,33 @@ def main():
                      r"\g<1>960", cfg, count=1)
         cfg = re.sub(r"(?m)^(\s*GameHeight\s*=\s*).*$",
                      r"\g<1>720", cfg, count=1)
+        # BootLoadingMode 0 preloads every portrait/palette/stage
+        # preview: in the browser that hydrates the whole 778MB
+        # content.zip and makes intro/input crawl (live 2026-12-30).
+        # 2 = enter menus immediately, load in background via Range.
+        cfg = re.sub(r"(?m)^(\s*BootLoadingMode\s*=\s*).*$",
+                     r"\g<1>2", cfg, count=1)
+        cfg = re.sub(r"(?m)^(\s*UiRepeatDelay\s*=\s*).*$",
+                     r"\g<1>12", cfg, count=1)
+        # Familiar P1 keys (arrows + A/S/D/Q/W/E, Enter=start); the
+        # author's n/m/comma layout made A act as P2. P2 moves to
+        # number row so the two sides never share a key.
+        def set_keys(cfg, section, mapping):
+            pat = re.compile(r"(?ms)^(\[" + section + r"\].*?)(?=^\[|\Z)")
+            m = pat.search(cfg)
+            if not m:
+                return cfg
+            body = m.group(1)
+            for key, val in mapping.items():
+                body = re.sub(r"(?m)^(\s*" + key + r"\s*=\s*).*$",
+                              r"\g<1>" + val, body, count=1)
+            return cfg[:m.start(1)] + body + cfg[m.end(1):]
+        cfg = set_keys(cfg, "Keys_P1",
+                       {"a": "a", "b": "s", "c": "d", "x": "q",
+                        "y": "w", "z": "e", "start": "RETURN"})
+        cfg = set_keys(cfg, "Keys_P2",
+                       {"a": "1", "b": "2", "c": "3", "x": "4",
+                        "y": "5", "z": "6", "start": "0"})
         os.makedirs(os.path.join(content, "save"), exist_ok=True)
         with open(os.path.join(content, "save", "config.ini"), "w",
                   encoding="utf-8") as f:
