@@ -1,0 +1,53 @@
+name: Publish zip build
+on: workflow_dispatch
+permissions:
+  contents: write
+  pages: write
+  id-token: write
+concurrency:
+  group: pages
+  cancel-in-progress: false
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: Download and unpack build zip
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set -eux
+          gh release download publish-build-20261230 --pattern '*.zip' --dir /tmp/dl
+          ls -lh /tmp/dl
+          mkdir -p /tmp/unzipped
+          unzip -q /tmp/dl/*.zip -d /tmp/unzipped
+          find /tmp/unzipped -maxdepth 3 | head -100
+          INDEX=$(find /tmp/unzipped -name index.html -not -path '*/__MACOSX/*' | awk -F/ '{print NF, $0}' | sort -n | head -1 | cut -d' ' -f2-)
+          test -n "$INDEX"
+          ROOT=$(dirname "$INDEX")
+          echo "Build root: $ROOT"
+          ls -la "$ROOT"
+          rm -rf "$ROOT/.github" "$ROOT/__MACOSX"
+          rm -rf assets tools index.html README.md CREDITS.txt
+          cp -a "$ROOT"/. ./
+          rm -f ./*.zip
+          ls -la
+          du -sh index.html assets
+          find assets -type f | wc -l
+      - name: Commit replaced build to main
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -A
+          git status --short | head -100
+          if git diff --cached --quiet; then echo "No changes"; else git commit -m "Ultimate Fight PixiJS: bug-fix build" && git push; fi
+      - name: Assemble site
+        run: mkdir -p _site && cp index.html _site/ && cp -r assets _site/ && du -sh _site
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: _site
+      - id: deployment
+        uses: actions/deploy-pages@v4
