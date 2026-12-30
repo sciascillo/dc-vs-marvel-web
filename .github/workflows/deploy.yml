@@ -30,7 +30,7 @@ jobs:
           z=zipfile.ZipFile(p); names=set(z.namelist())
           print(f"content.zip {size/1e6:.0f} MB, {len(names)} entries")
           for req in ["data/system.def","data/select.def","save/config.ini","external/script/main.lua"]:
-              assert req in names, f"missing {req}"
+            assert req in names, f"missing {req}"
           assert any(n.startswith("chars/Superman/") for n in names), "Superman missing - demo shipped"
           assert size>500_000_000, f"content.zip too small {size} - demo shipped, boot panic"
           cfg=z.read("save/config.ini").decode("utf-8","ignore")
@@ -39,13 +39,19 @@ jobs:
           # (stages/stages/... double-prefix boot crash regression guard)
           bad=[]
           for n in sorted(names):
-              if n.startswith("stages/") and n.lower().endswith(".def"):
-                  t=z.read(n).decode("utf-8","ignore")
-                  for m in re.finditer(r"(?mi)^\s*(?:spr|model)\s*=\s*(\S+)",t):
-                      if "/" in m.group(1) or f"stages/{m.group(1)}" not in names:
-                          bad.append(f"{n}: {m.group(1)}")
+            if n.startswith("stages/") and n.lower().endswith(".def"):
+              t=z.read(n).decode("utf-8","ignore")
+              for m in re.finditer(r"(?mi)^\s*(?:spr|model)\s*=\s*(\S+)",t):
+                if "/" in m.group(1) or f"stages/{m.group(1)}" not in names:
+                  bad.append(f"{n}: {m.group(1)}")
           assert not bad, "broken stage refs: "+", ".join(bad)
-          print("stage refs OK, BootLoadingMode=2 OK")
+          # fixed3: select-screen Lua guards (motif API; no stage keys / no cancel.key)
+          lua=z.read("external/script/main.lua").decode("utf-8","ignore")+z.read("external/script/start.lua").decode("utf-8","ignore")
+          for bad_s in ["teammenu.cancel.key","select_info.stage.previous.key","select_info.stage.skip.key"]:
+            assert bad_s not in lua, f"fixed3 guard: {bad_s} still in Lua (select crash)"
+          for good in ["motif.select_info.cancel.key","motif.select_info.teammenu.random.key"]:
+            assert good in lua, f"fixed3 guard: {good} missing from Lua"
+          print("stage refs OK, BootLoadingMode=2 OK, fixed3 Lua guards OK")
           PY
       - uses: actions/upload-pages-artifact@v3
         with: {path: fiiight/web}
