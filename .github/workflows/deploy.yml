@@ -1,33 +1,39 @@
-name: Deploy Ultimate Fight PixiJS
-
+name: Build and deploy Ultimate Fight Ikemen GO WASM
 on:
   push:
     branches: [main]
   workflow_dispatch:
-
 permissions:
   contents: read
   pages: write
   id-token: write
-
 concurrency:
   group: pages
   cancel-in-progress: false
-
 jobs:
   build:
     runs-on: ubuntu-latest
+    timeout-minutes: 45
     steps:
       - uses: actions/checkout@v4
-      - name: Assemble static site
+      - uses: actions/setup-go@v5
+        with:
+          go-version: '1.24'
+      - run: sudo apt-get update && sudo apt-get install -y unrar zip
+      - name: Clone pinned fiiight engine
         run: |
-          mkdir -p _site
-          cp index.html _site/
-          cp -r assets _site/
-          du -sh _site
+          git clone https://github.com/mathmati/fiiight.git fiiight
+          git -C fiiight checkout 9e4b23c
+      - name: Prepare lightened Ultimate Fight content
+        run: python3 scripts/prepare_content.py --out fiiight/content
+      - name: Apply web shell
+        run: cp web/index.html web/sw.js fiiight/web/
+      - name: Build WASM and content archive
+        run: bash fiiight/build/wasm.sh
+      - run: du -sh fiiight/web && find fiiight/web -maxdepth 2 -type f -printf '%s %p\n' | sort -nr | head -30
       - uses: actions/upload-pages-artifact@v3
         with:
-          path: _site
+          path: fiiight/web
   deploy:
     needs: build
     runs-on: ubuntu-latest
