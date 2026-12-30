@@ -733,12 +733,18 @@ def main():
     if os.path.exists(index_html):
         with open(index_html, encoding="utf-8", errors="replace") as f:
             html = f.read()
+        # Reserve a 28px strip at the bottom for the page's #credit
+        # footer: with the canvas filling the viewport height, the
+        # fixed footer overlapped the canvas's bottom ~15px and hid
+        # the lower half of the menu's last item (OPTIONS, seen live
+        # 2026-12-30 on run #21) plus the select grid's bottom row.
         html = html.replace(
             "width: min(100vw, calc(100vh * 16 / 9));",
-            "width: min(960px, 100vw, calc(100vh * 4 / 3));")
+            "width: min(960px, 100vw, calc((100vh - 28px) * 4 / 3));")
         html = html.replace(
             "height: min(100vh, calc(100vw * 9 / 16));",
-            "height: min(720px, 100vh, calc(100vw * 3 / 4));")
+            "height: min(720px, calc(100vh - 28px), calc(100vw * 3 / 4));"
+            "\n\t\tmargin-bottom: 28px;")
         html = html.replace(
             '<canvas id="ikemen-canvas" width="1280" height="720">',
             '<canvas id="ikemen-canvas" width="960" height="720">')
