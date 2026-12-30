@@ -628,6 +628,31 @@ def main():
         print(f"Merged default *.key bindings from system.base.def "
               f"into system.def ({total} defaults, {inserted} sections)")
 
+    # Same version skew, one level deeper: merging the *.key defaults
+    # into system.def (above) is not enough for the team menu cancel
+    # binding. The newer start.lua reads
+    # motif.select_info['p' .. side].teammenu.cancel.key, but the
+    # pinned engine's motif schema has no teammenu.cancel entry at
+    # all (its own start.lua exits the team menu with
+    # motif.select_info.cancel.key), so the merged
+    # p1/p2.teammenu.cancel.key lines are ignored and confirming
+    # TEAM ARCADE still crashes with "start.lua:3395: attempt to
+    # index a non-table object(nil) with key 'key'". Point the newer
+    # script at the binding the pinned engine actually provides
+    # (select_info.cancel.key, default "m"), keeping the newer
+    # cancelPreviousSide() behaviour around it.
+    with open(start_lua, encoding="utf-8", errors="replace") as f:
+        text = f.read()
+    team_cancel_old = ("getInput(t_cmd, motif.select_info['p' .. side]"
+                       ".teammenu.cancel.key)")
+    team_cancel_new = "getInput(t_cmd, motif.select_info.cancel.key)"
+    if team_cancel_old in text:
+        text = text.replace(team_cancel_old, team_cancel_new, 1)
+        with open(start_lua, "w", encoding="utf-8") as f:
+            f.write(text)
+        print("Pointed team menu cancel at select_info.cancel.key "
+              "in external/script/start.lua")
+
     # Keep the original credits inside the shipped content.
     for name in ("Credits.txt", "README AND CREDITS.txt"):
         src = os.path.join(game, name)
