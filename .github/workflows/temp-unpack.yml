@@ -1,0 +1,29 @@
+name: temp-unpack
+on: workflow_dispatch
+permissions:
+  contents: write
+jobs:
+  unpack:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+      - name: Unpack package over main
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -eux
+          gh release download temp-ikemen-publish-20261230 -p 'ultimate-fight-ikemen-publish.zip' -D /tmp/pkgdl
+          mkdir -p /tmp/pkg
+          unzip -o /tmp/pkgdl/ultimate-fight-ikemen-publish.zip -d /tmp/pkg
+          find /tmp/pkg -type f | sort
+          rm -rf assets tools index.html CREDITS.txt README.md scripts web .github/workflows
+          cp -a /tmp/pkg/. .
+          find . -path ./.git -prune -o -type f -print | sort
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git add -A
+          git status --short
+          git commit -m 'Ultimate Fight: Ikemen GO WASM recomp lightened'
+          git push origin HEAD:main
