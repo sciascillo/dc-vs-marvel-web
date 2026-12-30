@@ -1,0 +1,1446 @@
+{
+ "coordinateSystem": "MUGEN 320x240; multiply positions by 3 for 720p. UI sprites exported at native size with axis.",
+ "system": {
+  "Info": {
+   "name": "\"DC vs Marvel Public\"",
+   "author": "\"ss5ace, Buyog2099, PauTo, Magus\""
+  },
+  "Files": {
+   "spr": "system.sff",
+   "snd": "system.snd",
+   "logo.storyboard": "data/Intro/MvDCIntro.def",
+   "intro.storyboard": "intro.def",
+   "select": "select.def",
+   "fight": "fight.def",
+   "font1": "font/dcvm_small.fnt",
+   "font2": "font/kof99-remix.fnt"
+  },
+  "Music": {
+   "title.bgm": "sound/title.ogg",
+   "title.bgm.loop": "1",
+   "select.bgm": "sound/Kaffein.mp3",
+   "select.bgm.loop": "1",
+   "vs.bgm": "sound/versus.ogg",
+   "vs.bgm.loop": "1",
+   "victory.bgm": "sound/02-Select.mp3",
+   "victory.bgm.loop": "1"
+  },
+  "Title Info": {
+   "menu.pos": "159,158",
+   "menu.item.font": "2,0,0",
+   "menu.item.active.font": "2,2,0",
+   "menu.item.spacing": "0, 16",
+   "menu.itemname.arcade": "",
+   "menu.itemname.versus": "\"\"",
+   "menu.itemname.teamarcade": "\"ARCADE\"",
+   "menu.itemname.teamversus": "\"VERSUS\"",
+   "menu.itemname.teamcoop": "\"TEAM Co-OP\"",
+   "menu.itemname.training": "\"TRAINING\"",
+   "menu.itemname.watch": "\"Watch\"",
+   "menu.itemname.options": "\"OPTIONS\"",
+   "menu.itemname.survival": "\"\"",
+   "menu.itemname.survivalcoop": "\"\"",
+   "menu.itemname.exit": "\"QUIT\"",
+   "menu.window.margins.y": "16,8",
+   "menu.window.visibleitems": "5",
+   "menu.boxcursor.visible": "0",
+   "menu.boxcursor.coords": "-48,-10,47,2",
+   "cursor.move.snd": "100,0",
+   "cursor.done.snd": "100,2",
+   "cancel.snd": "100,2"
+  },
+  "Select Info": {
+   "rows": "3",
+   "columns": "14",
+   "wrapping": "1",
+   "pos": "6,172",
+   "showemptyboxes": "1",
+   "moveoveremptyboxes": "0",
+   "cell.size": "21,21",
+   "cell.spacing": "1,1",
+   "cell.bg.spr": "150,0",
+   "cell.bg.layer": "0",
+   "cell.bg.scale": "0.68,0.68",
+   "cell.random.spr": "151,0",
+   "cell.random.switchtime": "4",
+   "p1.cursor.startcell": "0,0",
+   "p1.cursor.active.spr": "161,0",
+   "p1.cursor.active.offset": "0,0",
+   "p1.cursor.done.spr": "161,0",
+   "p1.cursor.done.offset": "0,0",
+   "p1.cursor.active.scale": "0.68,0.68",
+   "p1.cursor.done.scale": "0.68,0.68",
+   "p1.cursor.move.snd": "100,0",
+   "p1.cursor.done.snd": "100,2",
+   "p1.random.move.snd": "100,0",
+   "p2.cursor.startcell": "0,7",
+   "p2.cursor.active.spr": "161,1",
+   "p2.cursor.active.offset": "0,0",
+   "p2.cursor.done.spr": "161,1",
+   "p2.cursor.done.offset": "0,0",
+   "p2.cursor.active.scale": "0.68,0.68",
+   "p2.cursor.done.scale": "0.68,0.68",
+   "p2.cursor.blink": "1",
+   "p2.cursor.move.snd": "100,0",
+   "p2.cursor.done.snd": "100,2",
+   "p2.random.move.snd": "100,0",
+   "random.move.snd.cancel": "0",
+   "stage.move.snd": "100,0",
+   "stage.done.snd": "100,2",
+   "cancel.snd": "100,2",
+   "portrait.offset": "1,1",
+   "portrait.layer": "1",
+   "portrait.scale": "0.8,0.8",
+   "cell.7-*.facing": "-1",
+   "cell.7-*.offset": "21,0",
+   "cell.8-*.facing": "-1",
+   "cell.8-*.offset": "21,0",
+   "cell.9-*.facing": "-1",
+   "cell.9-*.offset": "21,0",
+   "cell.10-*.facing": "-1",
+   "cell.10-*.offset": "21,0",
+   "cell.11-*.facing": "-1",
+   "cell.11-*.offset": "21,0",
+   "cell.12-*.facing": "-1",
+   "cell.12-*.offset": "21,0",
+   "cell.13-*.facing": "-1",
+   "cell.13-*.offset": "21,0",
+   "title.offset": "160,34",
+   "title.font": "2,2,0",
+   "title.text.teamversus": "\"\"",
+   "p1.face.anim": "0",
+   "p1.face.spr": "-1,0",
+   "p1.face.done.anim": "195",
+   "p1.face.applypal": "1",
+   "p1.face.done.applypal": "1",
+   "p1.face.offset": "112,164",
+   "p1.face.num": "3",
+   "p1.face.spacing": "-34,-4",
+   "p1.face.padding": "0",
+   "p1.face.draworder": "3",
+   "p1.face.done.draworder": "3",
+   "p3.face.draworder": "2",
+   "p3.face.done.draworder": "2",
+   "p5.face.draworder": "1",
+   "p5.face.done.draworder": "1",
+   "p1.face.scale": "0.9,0.9",
+   "p1.face.facing": "1",
+   "p1.face.layer": "1",
+   "p2.face.anim": "0",
+   "p2.face.spr": "-1,0",
+   "p2.face.done.anim": "195",
+   "p2.face.applypal": "1",
+   "p2.face.done.applypal": "1",
+   "p2.face.offset": "208,164",
+   "p2.face.num": "3",
+   "p2.face.spacing": "34,-4",
+   "p2.face.padding": "0",
+   "p2.face.draworder": "3",
+   "p2.face.done.draworder": "3",
+   "p4.face.draworder": "2",
+   "p4.face.done.draworder": "2",
+   "p6.face.draworder": "1",
+   "p6.face.done.draworder": "1",
+   "p2.face.scale": "0.9,0.9",
+   "p2.face.facing": "-1",
+   "p2.face.layer": "1",
+   "p1.name.font": "-1,0,0",
+   "p2.name.font": "-1,0,0",
+   "stage.pos": "160,48",
+   "stage.active.font": "2,2,0",
+   "stage.active2.font": "2,2",
+   "stage.done.font": "2,2",
+   "teammenu.move.wrapping": "1",
+   "p1.teammenu.pos": "14, 60",
+   "p1.teammenu.selftitle.font": "2,0, 1",
+   "p1.teammenu.selftitle.text": "Select team mode",
+   "p1.teammenu.selftitle.scale": "0.8,0.8",
+   "p1.teammenu.enemytitle.font": "2,0, 1",
+   "p1.teammenu.enemytitle.text": "Opponent team mode",
+   "p1.teammenu.enemytitle.scale": "0.8,0.8",
+   "p1.teammenu.move.snd": "100,0",
+   "p1.teammenu.value.snd": "100,0",
+   "p1.teammenu.done.snd": "100,2",
+   "p1.teammenu.item.offset": "0,20",
+   "p1.teammenu.item.spacing": "0,15",
+   "p1.teammenu.item.font": "2,0, 1",
+   "p1.teammenu.item.active.font": "2,2, 1",
+   "p1.teammenu.item.active2.font": "2,0, 1",
+   "p1.teammenu.item.cursor.offset": "-10, 0",
+   "p1.teammenu.item.cursor.anim": "180",
+   "p1.teammenu.value.icon.offset": "60,1",
+   "p1.teammenu.value.icon.spr": "181,0",
+   "p1.teammenu.value.empty.icon.offset": "60,1",
+   "p1.teammenu.value.empty.icon.spr": "182,0",
+   "p1.teammenu.value.spacing": "6,0",
+   "p2.teammenu.pos": "306, 60",
+   "p2.teammenu.selftitle.font": "2,1, -1",
+   "p2.teammenu.selftitle.text": "Select team mode",
+   "p2.teammenu.selftitle.scale": "0.8,0.8",
+   "p2.teammenu.enemytitle.font": "2,1, -1",
+   "p2.teammenu.enemytitle.text": "Opponent team mode",
+   "p2.teammenu.enemytitle.scale": "0.8,0.8",
+   "p2.teammenu.move.snd": "100,0",
+   "p2.teammenu.value.snd": "100,0",
+   "p2.teammenu.done.snd": "100,2",
+   "p2.teammenu.item.offset": "0,20",
+   "p2.teammenu.item.spacing": "0,15",
+   "p2.teammenu.item.font": "2,1, -1",
+   "p2.teammenu.item.active.font": "2,2, -1",
+   "p2.teammenu.item.active2.font": "2,1, -1",
+   "p2.teammenu.item.cursor.offset": "10, 0",
+   "p2.teammenu.item.cursor.anim": "190",
+   "p2.teammenu.value.icon.offset": "-60,1",
+   "p2.teammenu.value.icon.spr": "191,0",
+   "p2.teammenu.value.empty.icon.offset": "-60,1",
+   "p2.teammenu.value.empty.icon.spr": "192,0",
+   "p2.teammenu.value.spacing": "-6,0",
+   "teammenu.itemname.tag": "Tag",
+   "teammenu.itemname.single": "",
+   "teammenu.itemname.simul": "",
+   "teammenu.itemname.turns": "",
+   "teammenu.itemname.ratio": ""
+  },
+  "VS Screen": {
+   "time": "150",
+   "fadein.time": "15",
+   "fadeout.time": "15",
+   "match.text": "\"\"",
+   "match.offset": "160, 118",
+   "match.font": "5,0,0",
+   "p1.anim": "0",
+   "p1.spr": "-1,0",
+   "p1.applypal": "1",
+   "p1.done.anim": "0",
+   "p1.done.spr": "-1,0",
+   "p1.done.applypal": "1",
+   "p1.pos": "122,204",
+   "p1.facing": "1",
+   "p1.done.facing": "1",
+   "p1.num": "3",
+   "p1.spacing": "-38,-5",
+   "p1.padding": "0",
+   "p2.anim": "0",
+   "p2.spr": "-1,0",
+   "p2.applypal": "1",
+   "p2.done.anim": "0",
+   "p2.done.spr": "-1,0",
+   "p2.done.applypal": "1",
+   "p2.pos": "198,204",
+   "p2.facing": "-1",
+   "p2.done.facing": "-1",
+   "p2.num": "3",
+   "p2.spacing": "38,-5",
+   "p2.padding": "0",
+   "p1.name.offset": "8,36",
+   "p1.name.font": "2,0,1",
+   "p1.name.scale": "0.6,0.6",
+   "p1.name.spacing": "0,10",
+   "p2.name.offset": "312,36",
+   "p2.name.font": "2,1,-1",
+   "p2.name.scale": "0.6,0.6",
+   "p2.name.spacing": "0,10"
+  },
+  "Victory Screen": {
+   "enabled": "1",
+   "time": "300",
+   "fadein.time": "8",
+   "fadeout.time": "30",
+   "p1.offset": "100,10",
+   "p1.spr": "9000,5",
+   "p1.facing": "1",
+   "p1.scale": "1,1",
+   "p1.window": "0,0, 319,160",
+   "p1.name.offset": "20,180",
+   "p1.name.font": "3,0,1",
+   "winquote.text": "\"Winner!\"",
+   "winquote.offset": "20,192",
+   "winquote.font": "2,0,1",
+   "winquote.window": "18,171, 301,228",
+   "winquote.textwrap": "w"
+  },
+  "Win Screen": {
+   "enabled": "1",
+   "wintext.text": "CONGRATULATIONS!",
+   "wintext.font": "1,1,0",
+   "wintext.offset": "159,70",
+   "wintext.displaytime": "-1",
+   "wintext.layerno": "2",
+   "fadein.time": "32",
+   "pose.time": "300",
+   "fadeout.time": "64"
+  },
+  "Option Info": {
+   "cursor.move.snd": "100,0",
+   "cursor.done.snd": "100,2",
+   "cancel.snd": "100,2"
+  }
+ },
+ "fight": {
+  "Files": {
+   "sff": "fight.sff",
+   "snd": "fight.snd",
+   "font1": "font/jg.fnt",
+   "font2": "font/dcvm_small.fnt",
+   "font3": "font/kof99name.fnt",
+   "font4": "font/dcvm_large.fnt",
+   "fightfx.sff": "fightfx.sff",
+   "fightfx.air": "fightfx.air",
+   "common.snd": "common.snd"
+  },
+  "Lifebar": {
+   "p1.pos": "0,0",
+   "p1.bg0.spr": "0,0",
+   "p1.bg0.layerno": "0",
+   "p1.front.spr": "3,0",
+   "p1.front.layerno": "0",
+   "p1.range.x": "33,140",
+   "p2.pos": "320,0",
+   "p2.bg0.spr": "0,0",
+   "p2.bg0.layerno": "0",
+   "p2.bg0.facing": "-1",
+   "p2.front.spr": "3,0",
+   "p2.front.layerno": "0",
+   "p2.front.facing": "-1",
+   "p2.range.x": "-33,-140"
+  },
+  "Simul Lifebar": {
+   "p1.pos": "0,0",
+   "p1.bg0.spr": "0,1",
+   "p1.bg0.layerno": "0",
+   "p1.bg1.spr": "1,1",
+   "p1.bg1.layerno": "2",
+   "p1.front.spr": "3,1",
+   "p1.range.x": "28,134",
+   "p2.pos": "320,0",
+   "p2.bg0.spr": "0,1",
+   "p2.bg0.layerno": "0",
+   "p2.bg0.facing": "-1",
+   "p2.bg1.facing": "-1",
+   "p2.front.spr": "3,1",
+   "p2.front.layerno": "0",
+   "p2.front.facing": "-1",
+   "p2.range.x": "-28,-134",
+   "p3.pos": "0,0",
+   "p3.front.spr": "3,2",
+   "p3.front.layerno": "0",
+   "p3.range.x": "32,139",
+   "p4.pos": "320,0",
+   "p4.front.spr": "3,2",
+   "p4.front.layerno": "0",
+   "p4.front.facing": "-1",
+   "p4.range.x": "-32,-139"
+  },
+  "Powerbar": {
+   "p1.pos": "0,0",
+   "p1.front.spr": "4,0",
+   "p1.front.layerno": "0",
+   "p1.range.x": "32,138",
+   "p1.counter.offset": "-120,14",
+   "p1.counter.font": "1,0, 0",
+   "p2.pos": "320,0",
+   "p2.front.spr": "4,0",
+   "p2.front.layerno": "0",
+   "p2.front.facing": "-1",
+   "p2.range.x": "-32,-138",
+   "p2.counter.offset": "122,14",
+   "p2.counter.font": "1,0, 0",
+   "level1.snd": "21,0",
+   "level2.snd": "21,0",
+   "level3.snd": "21,0"
+  },
+  "Face": {
+   "p1.pos": "0,0",
+   "p1.face.spr": "9000,0",
+   "p1.face.layerno": "0",
+   "p1.face.scale": "1,1",
+   "p1.face.facing": "1",
+   "p1.face.offset": "1,3",
+   "p2.pos": "320,0",
+   "p2.face.spr": "9000,0",
+   "p2.face.layerno": "0",
+   "p2.face.scale": "1,1",
+   "p2.face.facing": "-1",
+   "p2.face.offset": "1,3"
+  },
+  "Name": {
+   "p1.pos": "2,37",
+   "p1.name.font": "3,0, 1",
+   "p1.name.layerno": "0",
+   "p2.pos": "318,37",
+   "p2.name.font": "3,1, -1",
+   "p2.name.layerno": "0"
+  },
+  "Time": {
+   "pos": "160,27",
+   "bg.spr": "5,0",
+   "bg.layerno": "0",
+   "counter.offset": "0,0",
+   "counter.font": "2,1, 0",
+   "counter.layerno": "0",
+   "framespercount": "60"
+  },
+  "Combo": {
+   "pos": "10,90",
+   "start.x": "-40",
+   "counter.font": "4,0",
+   "counter.shake": "1",
+   "text.text": "HIT",
+   "text.font": "2,0",
+   "text.offset": "0,0",
+   "displaytime": "90"
+  },
+  "Round": {
+   "match.wins": "1",
+   "start.waittime": "30",
+   "round.time": "0",
+   "round.default.offset": "160, 100",
+   "round.default.font": "2,1, 0",
+   "round.default.text": "Round %i",
+   "round.default.displaytime": "60",
+   "round1.snd": "0,1",
+   "round2.snd": "0,2",
+   "round3.snd": "0,3",
+   "round.sndtime": "0",
+   "fight.time": "0",
+   "fight.offset": "160, 110",
+   "fight.text": "FIGHT!",
+   "fight.font": "4,1, 0",
+   "fight.displaytime": "32",
+   "fight.snd": "1,0",
+   "fight.sndtime": "0",
+   "ctrl.time": "30",
+   "ko.time": "0",
+   "ko.offset": "160, 70",
+   "ko.font": "4,1",
+   "ko.text": "K.O.",
+   "ko.displaytime": "60",
+   "ko.snd": "2,0",
+   "dko.offset": "160, 70",
+   "dko.font": "1,5",
+   "dko.text": "Double K.O.",
+   "dko.displaytime": "60",
+   "dko.snd": "2,1",
+   "to.offset": "160, 107",
+   "to.anim": "220",
+   "to.displaytime": "60",
+   "to.snd": "2,2",
+   "ko.sndtime": "0",
+   "slow.time": "60",
+   "over.waittime": "45",
+   "over.hittime": "10",
+   "over.wintime": "45",
+   "over.time": "210",
+   "win.time": "60",
+   "win.offset": "160, 70",
+   "win.font": "2,1",
+   "win.text": "%s WINS",
+   "win.displaytime": "540",
+   "win2.offset": "160, 70",
+   "win2.font": "2,1",
+   "win2.text": "%s/%s WIN",
+   "win2.displaytime": "540",
+   "draw.offset": "160, 70",
+   "draw.font": "1,0",
+   "draw.text": "DRAW GAME",
+   "draw.displaytime": "540"
+  },
+  "WinIcon": {
+   "p1.pos": "132,37",
+   "p2.pos": "188,37",
+   "p1.iconoffset": "-16,0",
+   "p2.iconoffset": "16,0",
+   "p1.counter.offset": "6,6",
+   "p1.counter.font": "2,1",
+   "p2.counter.offset": "-6,6",
+   "p2.counter.font": "2,1",
+   "p1.n.spr": "100,0",
+   "p2.n.spr": "100,0",
+   "p1.s.spr": "101,0",
+   "p2.s.spr": "101,0",
+   "p1.h.spr": "102,0",
+   "p2.h.spr": "102,0",
+   "p1.throw.spr": "103,0",
+   "p2.throw.spr": "103,0",
+   "p1.c.spr": "104,0",
+   "p2.c.spr": "104,0",
+   "p1.t.spr": "105,0",
+   "p2.t.spr": "105,0",
+   "p1.suicide.spr": "106,0",
+   "p2.suicide.spr": "106,0",
+   "p1.teammate.spr": "107,0",
+   "p2.teammate.spr": "107,0",
+   "p1.perfect.spr": "110,0",
+   "p2.perfect.spr": "110,0",
+   "useiconupto": "2"
+  }
+ },
+ "uiSprites": [
+  {
+   "file": "assets/ui/title-logo.png",
+   "source": "system.sff",
+   "sprite": [
+    0,
+    0
+   ],
+   "size": [
+    226,
+    155
+   ],
+   "axis": [
+    128,
+    -20
+   ],
+   "description": "title screen logo art"
+  },
+  {
+   "file": "assets/ui/select-bg-space.png",
+   "source": "system.sff",
+   "sprite": [
+    0,
+    1
+   ],
+   "size": [
+    421,
+    246
+   ],
+   "axis": [
+    210,
+    0
+   ],
+   "description": "select/victory space background"
+  },
+  {
+   "file": "assets/ui/options-bg.png",
+   "source": "system.sff",
+   "sprite": [
+    0,
+    2
+   ],
+   "size": [
+    320,
+    316
+   ],
+   "axis": [
+    0,
+    0
+   ],
+   "description": "options background"
+  },
+  {
+   "file": "assets/ui/title-bg.png",
+   "source": "system.sff",
+   "sprite": [
+    100,
+    0
+   ],
+   "size": [
+    320,
+    240
+   ],
+   "axis": [
+    0,
+    0
+   ],
+   "description": "title/versus space background"
+  },
+  {
+   "file": "assets/ui/select-marquee.png",
+   "source": "system.sff",
+   "sprite": [
+    100,
+    1
+   ],
+   "size": [
+    214,
+    19
+   ],
+   "axis": [
+    0,
+    0
+   ],
+   "description": "'player select' marquee"
+  },
+  {
+   "file": "assets/ui/versus-marquee.png",
+   "source": "system.sff",
+   "sprite": [
+    100,
+    2
+   ],
+   "size": [
+    187,
+    19
+   ],
+   "axis": [
+    0,
+    0
+   ],
+   "description": "'prepare to fight' marquee"
+  },
+  {
+   "file": "assets/ui/cell-frame.png",
+   "source": "system.sff",
+   "sprite": [
+    150,
+    0
+   ],
+   "size": [
+    31,
+    31
+   ],
+   "axis": [
+    0,
+    0
+   ],
+   "description": "select cell frame (portrait frame)"
+  },
+  {
+   "file": "assets/ui/cursor-p1-wide.png",
+   "source": "system.sff",
+   "sprite": [
+    160,
+    0
+   ],
+   "size": [
+    162,
+    33
+   ],
+   "axis": [
+    1,
+    1
+   ],
+   "description": "P1 select cursor (wide)"
+  },
+  {
+   "file": "assets/ui/cursor-p2-wide.png",
+   "source": "system.sff",
+   "sprite": [
+    160,
+    1
+   ],
+   "size": [
+    162,
+    33
+   ],
+   "axis": [
+    1,
+    1
+   ],
+   "description": "P2 select cursor (wide)"
+  },
+  {
+   "file": "assets/ui/cursor-p1.png",
+   "source": "system.sff",
+   "sprite": [
+    161,
+    0
+   ],
+   "size": [
+    33,
+    33
+   ],
+   "axis": [
+    1,
+    1
+   ],
+   "description": "P1 select cursor"
+  },
+  {
+   "file": "assets/ui/cursor-p2.png",
+   "source": "system.sff",
+   "sprite": [
+    161,
+    1
+   ],
+   "size": [
+    33,
+    33
+   ],
+   "axis": [
+    1,
+    1
+   ],
+   "description": "P2 select cursor"
+  },
+  {
+   "file": "assets/ui/floor-oval.png",
+   "source": "system.sff",
+   "sprite": [
+    170,
+    0
+   ],
+   "size": [
+    112,
+    26
+   ],
+   "axis": [
+    56,
+    13
+   ],
+   "description": "select floor oval"
+  },
+  {
+   "file": "assets/ui/floor-oval-wide.png",
+   "source": "system.sff",
+   "sprite": [
+    170,
+    1
+   ],
+   "size": [
+    160,
+    30
+   ],
+   "axis": [
+    80,
+    15
+   ],
+   "description": "select/vs floor oval (wide)"
+  },
+  {
+   "file": "assets/ui/teammenu-cursor-p1.png",
+   "source": "system.sff",
+   "sprite": [
+    180,
+    0
+   ],
+   "size": [
+    6,
+    9
+   ],
+   "axis": [
+    5,
+    8
+   ],
+   "description": "team menu cursor P1"
+  },
+  {
+   "file": "assets/ui/teammenu-icon-p1.png",
+   "source": "system.sff",
+   "sprite": [
+    181,
+    0
+   ],
+   "size": [
+    7,
+    11
+   ],
+   "axis": [
+    3,
+    10
+   ],
+   "description": "team menu value icon P1"
+  },
+  {
+   "file": "assets/ui/teammenu-empty-p1.png",
+   "source": "system.sff",
+   "sprite": [
+    182,
+    0
+   ],
+   "size": [
+    7,
+    11
+   ],
+   "axis": [
+    3,
+    10
+   ],
+   "description": "team menu empty icon P1"
+  },
+  {
+   "file": "assets/ui/teammenu-cursor-p2.png",
+   "source": "system.sff",
+   "sprite": [
+    190,
+    0
+   ],
+   "size": [
+    6,
+    9
+   ],
+   "axis": [
+    0,
+    8
+   ],
+   "description": "team menu cursor P2"
+  },
+  {
+   "file": "assets/ui/teammenu-icon-p2.png",
+   "source": "system.sff",
+   "sprite": [
+    191,
+    0
+   ],
+   "size": [
+    7,
+    11
+   ],
+   "axis": [
+    3,
+    10
+   ],
+   "description": "team menu value icon P2"
+  },
+  {
+   "file": "assets/ui/teammenu-empty-p2.png",
+   "source": "system.sff",
+   "sprite": [
+    192,
+    0
+   ],
+   "size": [
+    7,
+    11
+   ],
+   "axis": [
+    3,
+    10
+   ],
+   "description": "team menu empty icon P2"
+  },
+  {
+   "file": "assets/ui/vs-logo.png",
+   "source": "system.sff",
+   "sprite": [
+    210,
+    1
+   ],
+   "size": [
+    66,
+    55
+   ],
+   "axis": [
+    33,
+    27
+   ],
+   "description": "chrome VS logo"
+  },
+  {
+   "file": "assets/ui/band.png",
+   "source": "system.sff",
+   "sprite": [
+    220,
+    2
+   ],
+   "size": [
+    16,
+    24
+   ],
+   "axis": [
+    0,
+    0
+   ],
+   "description": "versus black band tile"
+  },
+  {
+   "file": "assets/ui/lifebar-bg.png",
+   "source": "fight.sff",
+   "sprite": [
+    0,
+    0
+   ],
+   "size": [
+    135,
+    27
+   ],
+   "axis": [
+    -2,
+    -2
+   ],
+   "description": "lifebar background/frame"
+  },
+  {
+   "file": "assets/ui/lifebar-bg-simul.png",
+   "source": "fight.sff",
+   "sprite": [
+    0,
+    1
+   ],
+   "size": [
+    135,
+    27
+   ],
+   "axis": [
+    -2,
+    -1
+   ],
+   "description": "simul lifebar background"
+  },
+  {
+   "file": "assets/ui/lifebar-frame-simul.png",
+   "source": "fight.sff",
+   "sprite": [
+    1,
+    1
+   ],
+   "size": [
+    29,
+    22
+   ],
+   "axis": [
+    -1,
+    500
+   ],
+   "description": "simul lifebar front frame"
+  },
+  {
+   "file": "assets/ui/lifebar-mid.png",
+   "source": "fight.sff",
+   "sprite": [
+    2,
+    0
+   ],
+   "size": [
+    112,
+    12
+   ],
+   "axis": [
+    130,
+    -10
+   ],
+   "description": "lifebar damage (mid) fill"
+  },
+  {
+   "file": "assets/ui/lifebar-front.png",
+   "source": "fight.sff",
+   "sprite": [
+    3,
+    0
+   ],
+   "size": [
+    109,
+    7
+   ],
+   "axis": [
+    -29,
+    -10
+   ],
+   "description": "lifebar front fill"
+  },
+  {
+   "file": "assets/ui/lifebar-front-simul.png",
+   "source": "fight.sff",
+   "sprite": [
+    3,
+    1
+   ],
+   "size": [
+    108,
+    6
+   ],
+   "axis": [
+    -24,
+    -6
+   ],
+   "description": "simul lifebar front fill"
+  },
+  {
+   "file": "assets/ui/lifebar-front-p34.png",
+   "source": "fight.sff",
+   "sprite": [
+    3,
+    2
+   ],
+   "size": [
+    108,
+    6
+   ],
+   "axis": [
+    -24,
+    -6
+   ],
+   "description": "P3/P4 lifebar front fill"
+  },
+  {
+   "file": "assets/ui/powerbar-front.png",
+   "source": "fight.sff",
+   "sprite": [
+    4,
+    0
+   ],
+   "size": [
+    107,
+    9
+   ],
+   "axis": [
+    -29,
+    -18
+   ],
+   "description": "powerbar front fill"
+  },
+  {
+   "file": "assets/ui/timer-bg.png",
+   "source": "fight.sff",
+   "sprite": [
+    5,
+    0
+   ],
+   "size": [
+    31,
+    30
+   ],
+   "axis": [
+    16,
+    24
+   ],
+   "description": "timer background"
+  },
+  {
+   "file": "assets/ui/teammate-bg.png",
+   "source": "fight.sff",
+   "sprite": [
+    70,
+    0
+   ],
+   "size": [
+    15,
+    15
+   ],
+   "axis": [
+    1,
+    1
+   ],
+   "description": "turns teammate portrait bg"
+  },
+  {
+   "file": "assets/ui/win-icon-normal.png",
+   "source": "fight.sff",
+   "sprite": [
+    100,
+    0
+   ],
+   "size": [
+    14,
+    12
+   ],
+   "axis": [
+    7,
+    12
+   ],
+   "description": "win icon: normal"
+  },
+  {
+   "file": "assets/ui/win-icon-special.png",
+   "source": "fight.sff",
+   "sprite": [
+    101,
+    0
+   ],
+   "size": [
+    14,
+    12
+   ],
+   "axis": [
+    7,
+    12
+   ],
+   "description": "win icon: special"
+  },
+  {
+   "file": "assets/ui/win-icon-hyper.png",
+   "source": "fight.sff",
+   "sprite": [
+    102,
+    0
+   ],
+   "size": [
+    14,
+    11
+   ],
+   "axis": [
+    7,
+    11
+   ],
+   "description": "win icon: hyper"
+  },
+  {
+   "file": "assets/ui/win-icon-throw.png",
+   "source": "fight.sff",
+   "sprite": [
+    103,
+    0
+   ],
+   "size": [
+    14,
+    12
+   ],
+   "axis": [
+    7,
+    12
+   ],
+   "description": "win icon: throw"
+  },
+  {
+   "file": "assets/ui/win-icon-cheese.png",
+   "source": "fight.sff",
+   "sprite": [
+    104,
+    0
+   ],
+   "size": [
+    14,
+    12
+   ],
+   "axis": [
+    7,
+    12
+   ],
+   "description": "win icon: cheese"
+  },
+  {
+   "file": "assets/ui/win-icon-timeover.png",
+   "source": "fight.sff",
+   "sprite": [
+    105,
+    0
+   ],
+   "size": [
+    13,
+    13
+   ],
+   "axis": [
+    7,
+    13
+   ],
+   "description": "win icon: time over"
+  },
+  {
+   "file": "assets/ui/win-icon-suicide.png",
+   "source": "fight.sff",
+   "sprite": [
+    106,
+    0
+   ],
+   "size": [
+    14,
+    11
+   ],
+   "axis": [
+    7,
+    11
+   ],
+   "description": "win icon: suicide"
+  },
+  {
+   "file": "assets/ui/win-icon-teammate.png",
+   "source": "fight.sff",
+   "sprite": [
+    107,
+    0
+   ],
+   "size": [
+    14,
+    12
+   ],
+   "axis": [
+    7,
+    12
+   ],
+   "description": "win icon: teammate"
+  },
+  {
+   "file": "assets/ui/win-icon-perfect.png",
+   "source": "fight.sff",
+   "sprite": [
+    110,
+    0
+   ],
+   "size": [
+    14,
+    12
+   ],
+   "axis": [
+    7,
+    12
+   ],
+   "description": "win icon: perfect overlay"
+  },
+  {
+   "file": "assets/ui/timeout.png",
+   "source": "fight.sff",
+   "sprite": [
+    220,
+    0
+   ],
+   "size": [
+    231,
+    26
+   ],
+   "axis": [
+    115,
+    26
+   ],
+   "description": "time over art"
+  },
+  {
+   "animation": "fight",
+   "source": "fight.sff",
+   "description": "FIGHT! animation frames",
+   "frames": [
+    {
+     "file": "assets/ui/fight-0.png",
+     "sprite": [
+      80,
+      0
+     ],
+     "size": [
+      384,
+      224
+     ],
+     "axis": [
+      192,
+      127
+     ]
+    },
+    {
+     "file": "assets/ui/fight-1.png",
+     "sprite": [
+      80,
+      1
+     ],
+     "size": [
+      384,
+      224
+     ],
+     "axis": [
+      192,
+      127
+     ]
+    },
+    {
+     "file": "assets/ui/fight-2.png",
+     "sprite": [
+      80,
+      2
+     ],
+     "size": [
+      384,
+      224
+     ],
+     "axis": [
+      192,
+      127
+     ]
+    },
+    {
+     "file": "assets/ui/fight-3.png",
+     "sprite": [
+      80,
+      3
+     ],
+     "size": [
+      384,
+      160
+     ],
+     "axis": [
+      192,
+      96
+     ]
+    },
+    {
+     "file": "assets/ui/fight-4.png",
+     "sprite": [
+      80,
+      4
+     ],
+     "size": [
+      383,
+      96
+     ],
+     "axis": [
+      192,
+      65
+     ]
+    },
+    {
+     "file": "assets/ui/fight-5.png",
+     "sprite": [
+      80,
+      5
+     ],
+     "size": [
+      361,
+      64
+     ],
+     "axis": [
+      181,
+      48
+     ]
+    },
+    {
+     "file": "assets/ui/fight-6.png",
+     "sprite": [
+      80,
+      6
+     ],
+     "size": [
+      273,
+      49
+     ],
+     "axis": [
+      137,
+      40
+     ]
+    },
+    {
+     "file": "assets/ui/fight-7.png",
+     "sprite": [
+      80,
+      7
+     ],
+     "size": [
+      192,
+      36
+     ],
+     "axis": [
+      96,
+      34
+     ]
+    },
+    {
+     "file": "assets/ui/fight-8.png",
+     "sprite": [
+      80,
+      8
+     ],
+     "size": [
+      179,
+      30
+     ],
+     "axis": [
+      90,
+      31
+     ]
+    },
+    {
+     "file": "assets/ui/fight-9.png",
+     "sprite": [
+      80,
+      9
+     ],
+     "size": [
+      181,
+      32
+     ],
+     "axis": [
+      91,
+      32
+     ]
+    }
+   ]
+  },
+  {
+   "animation": "ko",
+   "source": "fight.sff",
+   "description": "K.O. animation frames",
+   "frames": [
+    {
+     "file": "assets/ui/ko-0.png",
+     "sprite": [
+      200,
+      0
+     ],
+     "size": [
+      80,
+      64
+     ],
+     "axis": [
+      52,
+      8
+     ]
+    },
+    {
+     "file": "assets/ui/ko-1.png",
+     "sprite": [
+      200,
+      1
+     ],
+     "size": [
+      61,
+      48
+     ],
+     "axis": [
+      52,
+      0
+     ]
+    },
+    {
+     "file": "assets/ui/ko-2.png",
+     "sprite": [
+      200,
+      2
+     ],
+     "size": [
+      118,
+      64
+     ],
+     "axis": [
+      52,
+      8
+     ]
+    },
+    {
+     "file": "assets/ui/ko-3.png",
+     "sprite": [
+      200,
+      3
+     ],
+     "size": [
+      103,
+      48
+     ],
+     "axis": [
+      52,
+      0
+     ]
+    },
+    {
+     "file": "assets/ui/ko-4.png",
+     "sprite": [
+      200,
+      4
+     ],
+     "size": [
+      103,
+      48
+     ],
+     "axis": [
+      52,
+      0
+     ]
+    }
+   ]
+  },
+  {
+   "file": "assets/ui/title-bg.webp",
+   "description": "composed title background 960x720 (layerno=1 marquees excluded)",
+   "size": [
+    960,
+    720
+   ]
+  },
+  {
+   "file": "assets/ui/select-bg.webp",
+   "description": "composed select background 960x720 (layerno=1 marquees excluded)",
+   "size": [
+    960,
+    720
+   ]
+  },
+  {
+   "file": "assets/ui/versus-bg.webp",
+   "description": "composed versus background 960x720 (layerno=1 marquees excluded)",
+   "size": [
+    960,
+    720
+   ]
+  }
+ ],
+ "notes": [
+  "Select grid 3x14 (DC left, Marvel right), cell 21x21 at pos 6,172, cell frame sprite 150,0 scaled 0.68, cursors 161,0/161,1.",
+  "Lifebar P1 range x 33..140, P2 mirrored at x=320; front fill 3,0, mid/damage fill 2,0, frame 0,0. Powerbar fill 4,0 range 32..138.",
+  "cell.random.spr 151,0 is referenced in system.def but absent from system.sff.",
+  "Fonts referenced (font/dcvm_small.fnt, kof99-remix.fnt, jg.fnt, kof99name.fnt, dcvm_large.fnt) are MUGEN bitmap fonts, not exported."
+ ]
+}

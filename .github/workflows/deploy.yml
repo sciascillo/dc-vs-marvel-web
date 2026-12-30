@@ -1,4 +1,4 @@
-name: Deploy Ultimate Fight JS
+name: Deploy Ultimate Fight PixiJS
 
 on:
   push:
