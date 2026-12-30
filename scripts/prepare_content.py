@@ -451,6 +451,36 @@ def main():
         with open(start_lua, "w", encoding="utf-8") as f:
             f.write(text)
         print("Guarded motifIsInherited() call in external/script/start.lua")
+
+    # Same version skew: some motif portrait params tables the newer
+    # scripts expect (e.g. vs_screen stage portrait) are nil under the
+    # pinned engine, so f_animSprLookups() crashes boot preload with
+    # "attempt to index a non-table object(nil) with key 'anim'" at
+    # main.lua:792. Guard both lookup helpers against a non-table
+    # params: no lookups means that portrait simply is not drawn.
+    with open(main_lua, encoding="utf-8", errors="replace") as f:
+        text = f.read()
+    lookups_old = ("function main.f_animSprLookups(params)\n"
+                   "\tlocal t = {}\n"
+                   "\tfor _, a in ipairs(f_animList(params.anim)) do\n")
+    lookups_new = ("function main.f_animSprLookups(params)\n"
+                   "\tlocal t = {}\n"
+                   "\tif type(params) ~= 'table' then return t end\n"
+                   "\tfor _, a in ipairs(f_animList(params.anim)) do\n")
+    sprlist_old = ("function main.f_sprList(params)\n"
+                   "\tlocal t = {}\n"
+                   "\tlocal spr = params.spr\n")
+    sprlist_new = ("function main.f_sprList(params)\n"
+                   "\tlocal t = {}\n"
+                   "\tif type(params) ~= 'table' then return t end\n"
+                   "\tlocal spr = params.spr\n")
+    if lookups_old in text or sprlist_old in text:
+        text = text.replace(lookups_old, lookups_new, 1)
+        text = text.replace(sprlist_old, sprlist_new, 1)
+        with open(main_lua, "w", encoding="utf-8") as f:
+            f.write(text)
+        print("Guarded nil portrait params in external/script/main.lua")
+
     # Keep the original credits inside the shipped content.
     for name in ("Credits.txt", "README AND CREDITS.txt"):
         src = os.path.join(game, name)
