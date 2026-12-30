@@ -12,7 +12,7 @@ permissions:
   id-token: write
 
 concurrency:
-  group: pages
+  group: unpack-prototype
   cancel-in-progress: false
 
 jobs:
@@ -42,10 +42,13 @@ jobs:
           test -f "$SRC/tools/convert.py"
           test -f "$SRC/README.md"
           test -f "$SRC/.github/workflows/deploy.yml"
+          cp "$SRC/.github/workflows/deploy.yml" /tmp/new-deploy.yml
           rm -rf scripts assets tools index.html README.md __MACOSX .DS_Store
-          rm -f .github/workflows/deploy.yml .github/workflows/unpack-prototype.yml ultimate-fight-js-publish.zip
+          rm -f ultimate-fight-js-publish.zip
           cp -a "$SRC"/. .
           rm -rf __MACOSX .DS_Store ultimate-fight-js-publish.zip
+          git checkout -- .github/workflows/deploy.yml .github/workflows/unpack-prototype.yml
+          cp /tmp/new-deploy.yml deploy-new.yml.txt
           echo "Resulting tree:"
           find . -path ./.git -prune -o -maxdepth 3 -print | sort
           git config user.name "github-actions[bot]"
@@ -54,6 +57,7 @@ jobs:
           git status --short
           git commit -m "Publish Ultimate Fight JS prototype"
           git push
+          rm -f deploy-new.yml.txt
       - uses: actions/configure-pages@v5
       - uses: actions/upload-pages-artifact@v3
         with:
