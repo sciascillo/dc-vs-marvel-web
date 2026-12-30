@@ -26,7 +26,7 @@ game=roots[0]; out=fiiight/"content"
 if out.exists(): shutil.rmtree(out)
 out.mkdir(parents=True)
 # Lighten: only runtime dirs; drop exe/lib/video/previews/backups/demo motif/intro
-for d in ["chars","data","stages","sound","font"]:
+for d in ["chars","data","stages","sound","font","external","video"]:
     shutil.copytree(game/d,out/d)
 for junk in ["data/VSelect_backups","data/_select_backup_original","data/ikemen1","data/Intro"]:
     shutil.rmtree(out/junk,ignore_errors=True)
@@ -88,5 +88,30 @@ for p in (out/"stages").glob("*.def"):
     p.write_text(t)
 bad=out/"stages/NewYorkA.D..sff"
 if bad.exists(): bad.rename(out/"stages/NewYorkAD.sff")
+# Lua guards: game scripts newer than pinned fiiight engine bindings (runs #6-20)
+for rel in ["external/script/main.lua","external/script/start.lua"]:
+    p=out/rel
+    if not p.exists(): continue
+    t=p.read_text(errors="ignore")
+    t=t.replace("\tstartPreloads()","\tif startPreloads then startPreloads() end")
+    t=t.replace("not motifIsInherited(offsetKey)","not (motifIsInherited and motifIsInherited(offsetKey))")
+    t=t.replace("local path = resolveCharDef(def)","local path = resolveCharDef and resolveCharDef(def) or def")
+    t=t.replace("local path = resolveStageDef(def)","local path = resolveStageDef and resolveStageDef(def) or def")
+    t=t.replace("if resolveStageDef(flags['-s']) ~= nil then","if (resolveStageDef and resolveStageDef(flags['-s']) or flags['-s']) ~= nil then")
+    t=t.replace("animSetTrans(a, params.trans, params.alpha[1], params.alpha[2])",
+                "if animSetTrans and params.alpha then animSetTrans(a, params.trans, params.alpha[1], params.alpha[2]) end")
+    t=t.replace("motif.select_info['p' .. side].teammenu.cancel.key","motif.select_info.cancel.key")
+    t=t.replace("motif.select_info.stage.previous.key","motif.select_info.cell.left.key")
+    t=t.replace("motif.select_info.stage.next.key","motif.select_info.cell.right.key")
+    t=t.replace("motif.select_info.stage.skip.previous.key","motif.select_info.cell.up.key")
+    t=t.replace("motif.select_info.stage.skip.next.key","motif.select_info.cell.down.key")
+    t=re.sub(r"(?m)^(\s*)a = animPrepare\(a\)$",r"\1a = animPrepare(a, ref)",t)
+    p.write_text(t)
 total=sum(p.stat().st_size for p in out.rglob("*") if p.is_file())
-print(f"overlay {total/1e6:.0f} MB, {sum(1 for p in out.rglob('*') if p.is_file())} files")
+nfiles=sum(1 for p in out.rglob("*") if p.is_file())
+print(f"overlay {total/1e6:.0f} MB, {nfiles} files")
+# Hard fail instead of silently shipping fiiight demo content (32MB, boot panic main.go:159)
+for req in ["data/system.def","data/select.def","save/config.ini","external/script/main.lua","external/script/start.lua"]:
+    assert (out/req).exists(), f"missing overlay {req}"
+assert len([p for p in (out/"chars").iterdir() if p.is_dir()])>=42, "chars overlay incomplete"
+assert total>900_000_000, f"overlay too small {total} - demo content would ship"
