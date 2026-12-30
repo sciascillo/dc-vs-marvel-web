@@ -1,0 +1,65 @@
+name: temp-unpack
+on:
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  unpack:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+      - name: Download and inspect fixed3 zip
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set -euo pipefail
+          mkdir -p /tmp/pkg
+          gh release download temp-fixed3-20261231-0043 --repo "$GITHUB_REPOSITORY" --pattern 'ultimate-fight-ikemen-publish-fixed3.zip' --dir /tmp/pkg --clobber
+          ls -lh /tmp/pkg
+          sha256sum /tmp/pkg/ultimate-fight-ikemen-publish-fixed3.zip
+          mkdir -p /tmp/unpacked
+          unzip -o /tmp/pkg/ultimate-fight-ikemen-publish-fixed3.zip -d /tmp/unpacked
+          echo '--- unpacked tree ---'
+          find /tmp/unpacked -maxdepth 4 -type f | sort
+          ROOT="$(dirname "$(find /tmp/unpacked -path '*/web/main.js' -print -quit)")"
+          ROOT="$(dirname "$ROOT")"
+          echo "ROOT=$ROOT" >> "$GITHUB_ENV"
+          echo "Resolved ROOT=$ROOT"
+          for p in web/main.js web/index.html web/style.css web/boot-test.html scripts/build.mjs README.md .github/workflows/deploy.yml; do
+            if [ -f "$ROOT/$p" ]; then echo "FOUND $p"; else echo "MISSING $p"; fi
+          done
+          echo '--- node --check web/main.js ---'
+          node --check "$ROOT/web/main.js"
+          echo '--- grep key strings ---'
+          grep -n "select screen\|fighter.*select\|SELECT\|42\|boot-test\|Ikemen\|audio\|KO\|match" "$ROOT/web/main.js" | head -200 || true
+          echo '--- diff deploy.yml (zip vs repo) ---'
+          diff -u .github/workflows/deploy.yml "$ROOT/.github/workflows/deploy.yml" || true
+          echo '--- diff stat candidate files ---'
+          for p in web/main.js web/index.html web/style.css web/boot-test.html scripts/build.mjs README.md; do
+            if [ -f "$ROOT/$p" ]; then echo "== $p =="; diff -q "$p" "$ROOT/$p" || true; fi
+          done
+      - name: Apply fixed3 files and push
+        run: |
+          set -euo pipefail
+          echo "ROOT=$ROOT"
+          mkdir -p web scripts
+          cp -v "$ROOT/web/main.js" web/main.js
+          cp -v "$ROOT/web/index.html" web/index.html
+          cp -v "$ROOT/web/style.css" web/style.css
+          if [ -f "$ROOT/web/boot-test.html" ]; then cp -v "$ROOT/web/boot-test.html" web/boot-test.html; fi
+          cp -v "$ROOT/scripts/build.mjs" scripts/build.mjs
+          cp -v "$ROOT/README.md" README.md
+          node --check web/main.js
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git status --porcelain
+          git add web/main.js web/index.html web/style.css web/boot-test.html scripts/build.mjs README.md
+          git diff --cached --stat
+          if git diff --cached --quiet; then
+            echo "No changes to commit"
+          else
+            git commit -m "Publish fixed3 Ikemen select/match fixes"
+            git push origin main
+          fi
