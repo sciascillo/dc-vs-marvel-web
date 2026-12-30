@@ -653,6 +653,32 @@ def main():
         print("Pointed team menu cancel at select_info.cancel.key "
               "in external/script/start.lua")
 
+    # Same version skew: main.lua f_findCharRef()/f_findStageRef()
+    # call resolveCharDef()/resolveStageDef(), bindings the pinned
+    # engine does not expose, crashing PRACTICE with "main.lua:634:
+    # attempt to call a non-function object" (seen live 2026-12-30).
+    # Guard both lookups (and the command-line stage check at line
+    # 1151): without resolution, refs are matched by declaration
+    # name only, which is how the pinned engine's own scripts work.
+    with open(main_lua, encoding="utf-8", errors="replace") as f:
+        text = f.read()
+    text = text.replace(
+        "local path = resolveCharDef(def)",
+        "local path = type(resolveCharDef) == 'function' "
+        "and resolveCharDef(def) or nil")
+    text = text.replace(
+        "local path = resolveStageDef(def)",
+        "local path = type(resolveStageDef) == 'function' "
+        "and resolveStageDef(def) or nil")
+    text = text.replace(
+        "if resolveStageDef(flags['-s']) ~= nil then",
+        "if type(resolveStageDef) == 'function' "
+        "and resolveStageDef(flags['-s']) ~= nil then")
+    with open(main_lua, "w", encoding="utf-8") as f:
+        f.write(text)
+    print("Guarded resolveCharDef/resolveStageDef calls "
+          "in external/script/main.lua")
+
     # Keep the original credits inside the shipped content.
     for name in ("Credits.txt", "README AND CREDITS.txt"):
         src = os.path.join(game, name)
