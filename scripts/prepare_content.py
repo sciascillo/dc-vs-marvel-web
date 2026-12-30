@@ -26,21 +26,29 @@ game=roots[0]; out=fiiight/"content"
 if out.exists(): shutil.rmtree(out)
 out.mkdir(parents=True)
 # Lighten: only runtime dirs; drop exe/lib/video/previews/backups/demo motif/intro
-for d in ["chars","data","stages","sound","font","external","video"]:
+for d in ["chars","data","stages","sound","font","external"]:
     shutil.copytree(game/d,out/d)
-for junk in ["data/VSelect_backups","data/_select_backup_original","data/ikemen1","data/Intro"]:
+for junk in ["data/VSelect_backups","data/_select_backup_original","data/ikemen1","data/Intro","video","external/icons"]:
     shutil.rmtree(out/junk,ignore_errors=True)
+# Boot storyboards are blanked below, so their assets are dead weight at boot
+for junk in ["data/intro.sff","data/intro.def","data/catapult.mp3"]:
+    (out/junk).unlink(missing_ok=True)
 for p in out.rglob("*"):
     if p.is_file() and p.suffix.lower() in {".exe",".dll",".bak",".spv",".ico"}: p.unlink()
 for name in ["Credits.txt","README AND CREDITS.txt"]:
     if (game/name).exists(): shutil.copy(game/name,out/"data"/name)
 # config: original motif/resolution, fast boot, responsive UI
 cfg=(game/"save/config.ini").read_text(errors="ignore")
-cfg=re.sub(r"(?m)^Motif\s*=.*","Motif = data/system.def",cfg)
-cfg=re.sub(r"(?m)^BootLoadingMode\s*=.*","BootLoadingMode = 2",cfg)
-cfg=re.sub(r"(?m)^GameWidth\s*=.*","GameWidth = 960",cfg)
-cfg=re.sub(r"(?m)^GameHeight\s*=.*","GameHeight = 720",cfg)
-cfg=re.sub(r"(?m)^UiRepeatDelay\s*=.*","UiRepeatDelay = 12",cfg)
+def set_cfg(cfg,key,val):
+    if re.search(rf"(?m)^{key}\s*=",cfg):
+        return re.sub(rf"(?m)^{key}\s*=.*",f"{key} = {val}",cfg,count=1)
+    return cfg.rstrip()+"\n"+f"{key} = {val}\n"
+# BootLoadingMode=2: menus immediately, assets stream in background/on demand.
+# (0 would preload every portrait/palette/stage preview before the menu.)
+for k,v in [("Motif","data/system.def"),("BootLoadingMode","2"),
+            ("GameWidth","960"),("GameHeight","720"),("UiRepeatDelay","12")]:
+    cfg=set_cfg(cfg,k,v)
+assert re.search(r"(?m)^BootLoadingMode\s*=\s*2\s*$",cfg), "BootLoadingMode!=2 in shipped config"
 (out/"save").mkdir(exist_ok=True); (out/"save/config.ini").write_text(cfg)
 def patch(path,fn):
     p=out/path
@@ -76,24 +84,45 @@ sp=out/"data/system.zss"
 if sp.exists():
     lines=sp.read_text(errors="ignore").splitlines()
     sp.write_text("\n".join(l for l in lines if "inRunState" not in l and "runState" not in l))
-# stage defs: bare spr= -> stages/ prefix; blank missing bgmusic; NewYorkA.D..sff rename
+# Stage defs: spr/model must be the BARE filename. The engine resolves them
+# relative to the stage def's own directory first (stage.go LoadFile dirs
+# [def, "", "data/"] -> SearchFile tries stages/<spr>), so spr=stages/X.sff
+# opens stages/stages/X.sff. The old regex prefixed every spr (its [^\s]*
+# swallowed the slash in already-prefixed values), producing exactly that
+# double prefix for the 10 defs that shipped with stages/ already on them.
+# Originals are mixed (17 bare, 10 stages/-prefixed): normalize all to bare.
+bad=out/"stages/NewYorkA.D..sff"
+if bad.exists(): bad.rename(out/"stages/NewYorkAD.sff")
+def bare_ref(m):
+    v=m.group(2).strip().strip("\"'")
+    v=re.sub(r"(?i)^(stages/)+","",v)          # strip any repeated prefix
+    return m.group(1)+pathlib.PurePosixPath(v).name
+missing=[]
 for p in (out/"stages").glob("*.def"):
     t=p.read_text(errors="ignore").replace("\\","/")
-    t=re.sub(r"(?mi)^(\s*spr\s*=\s*)([^/\s][^\s]*\.sff)",r"\1stages/\2",t)
     t=t.replace("NewYorkA.D..sff","NewYorkAD.sff")
+    t=re.sub(r"(?mi)^(\s*(?:spr|model)\s*=\s*)(\S+)",bare_ref,t)
     def bg(m):
         f=m.group(2).strip()
         return m.group(0) if (out/f).exists() or (out/"sound"/pathlib.Path(f).name).exists() else m.group(1)
     t=re.sub(r"(?mi)^(\s*bgmusic\s*=\s*)(\S+)",bg,t)
     p.write_text(t)
-bad=out/"stages/NewYorkA.D..sff"
-if bad.exists(): bad.rename(out/"stages/NewYorkAD.sff")
+    for m in re.finditer(r"(?mi)^\s*(?:spr|model)\s*=\s*(\S+)",t):
+        ref=m.group(1)
+        if "/" in ref or not (out/"stages"/ref).is_file():
+            missing.append(f"{p.name}: {ref}")
+assert not missing, "stage spr/model refs broken: "+", ".join(missing)
 # Lua guards: game scripts newer than pinned fiiight engine bindings (runs #6-20)
 for rel in ["external/script/main.lua","external/script/start.lua"]:
     p=out/rel
     if not p.exists(): continue
     t=p.read_text(errors="ignore")
     t=t.replace("\tstartPreloads()","\tif startPreloads then startPreloads() end")
+    # Lighten boot: do not queue low-priority preload of ALL 42 chars + stages
+    # (each preload hydrates the whole .sff over Range = hundreds of MB in the
+    # background). Highlighted char/stage still boosts via f_preloadBoost*.
+    t=t.replace("\t\tmain.f_queueAllPreloadsLow()",
+                "\t\t-- main.f_queueAllPreloadsLow() disabled: lazy boot, preload on highlight")
     t=t.replace("not motifIsInherited(offsetKey)","not (motifIsInherited and motifIsInherited(offsetKey))")
     t=t.replace("local path = resolveCharDef(def)","local path = resolveCharDef and resolveCharDef(def) or def")
     t=t.replace("local path = resolveStageDef(def)","local path = resolveStageDef and resolveStageDef(def) or def")

@@ -118,5 +118,9 @@
 <script src="touch.js"></script>
 <script src="loader.js"></script>
 <script src="fullscreen.js"></script>
-<script>if("serviceWorker" in navigator)navigator.serviceWorker.register("sw.js").catch(()=>{});try{for(const k of Object.keys(localStorage)){const v=localStorage.getItem(k)||"";if(v.includes("ikemen1")||v.includes("1280"))localStorage.removeItem(k)}}catch(e){}</script></body>
+<script>if("serviceWorker" in navigator)navigator.serviceWorker.register("sw.js").catch(()=>{});
+// Migration: a config.ini saved by an older build (localStorage /save/ mirror)
+// overrides the shipped save/config.ini at mount. Drop it unless it already
+// has the fast-boot settings, so BootLoadingMode=2/motif/960x720 take effect.
+try{for(const k of Object.keys(localStorage)){if(!k.endsWith("/save/config.ini"))continue;let t="";try{t=atob(localStorage.getItem(k)||"")}catch(e){}if(!/BootLoadingMode\s*=\s*2/.test(t)||t.includes("ikemen1")||/GameWidth\s*=\s*1280/.test(t))localStorage.removeItem(k)}}catch(e){}</script></body>
 </html>
