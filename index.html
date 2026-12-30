@@ -10,8 +10,8 @@
     color:#eef;font-family:system-ui,-apple-system,"Segoe UI",Arial,sans-serif;min-height:100vh}
   body{display:flex;flex-direction:column;align-items:center;padding:14px 8px 18px;gap:10px}
   /* 960x720 logical stage, 4:3, centered and smaller than the viewport */
-  #wrap{position:relative;width:min(920px,97vw,calc((100vh - 150px)*4/3));min-width:280px;aspect-ratio:4/3;
-    border:3px solid #3d3d68;border-radius:12px;overflow:hidden;background:#000;
+  #wrap{position:relative;width:min(920px,97vw,calc((100dvh - 170px)*4/3));aspect-ratio:4/3;
+    outline:3px solid #3d3d68;border-radius:12px;overflow:hidden;background:#000;
     box-shadow:0 18px 55px rgba(0,0,0,.65),0 0 0 1px #111}
   #wrap canvas{width:100%;height:100%;display:block;touch-action:none}
   #fallback{position:absolute;inset:0;display:none;flex-direction:column;align-items:center;justify-content:center;
@@ -158,7 +158,8 @@ function normalizeStages(data, rosterStages) {
         trans: lo.trans || 'none',
         velocity: Array.isArray(lo.velocity) ? lo.velocity : [0, 0],
         layerno: num(lo.layerno, 0),
-        alpha: clamp(num(lo.alpha, 1), 0, 1),
+        initiallyVisible: lo.initiallyVisible !== false,
+        alpha: Array.isArray(lo.alpha) ? clamp(num(lo.alpha[0], 256) / Math.max(1, num(lo.alpha[0], 256) + num(lo.alpha[1], 256)), 0, 1) : clamp(num(lo.alpha, 1), 0, 1),
       };
     }).filter(l => l.image);
     return {
@@ -272,8 +273,8 @@ function normalizeFrame(f, sprites) {
     const bt = clamp(Math.round(num(ticks, 1)) || 1, 1, 600);
     return { x: 0, y: 0, w: 1, h: 1, ax: 0, ay: 0, ox, oy, ticks: bt, fh, fv, key, page, blank: true, clsn1: [], clsn2: [] };
   }
-  if (!isFinite(ax)) ax = w / 2;
-  if (!isFinite(ay)) ay = h;
+  if (!isFinite(ax) || ax < -w || ax > w * 2) ax = w / 2;
+  if (!isFinite(ay) || ay < 0 || ay > h * 1.3) ay = h * 0.95;
   const srcScale = num(f && f.srcScale, 1) || 1;
   const tw = w, th = h;
   if (srcScale !== 1) { w *= srcScale; h *= srcScale; ax *= srcScale; ay *= srcScale; }
@@ -388,6 +389,7 @@ function normalizeChar(raw, entry) {
         : (sdata.defence != null ? sdata.defence / 100 : raw.defense), 1), 0.4, 2.5),
       speed: clamp(speed, 1.2, 6),
     },
+    sizeScale: (() => { const sz = stats.size || {}; const px = v => { const n = parseFloat(String(v).split(':')[0]); return isFinite(n) && n > 0.3 && n < 2 ? n : 1; }; return { x: px(sz.xscale), y: px(sz.yscale) }; })(),
     portraitSmallRect: portraitRect(portraits.portrait || raw.portraitSmall),
     portraitBigRect: portraitRect(portraits.portraitBig || raw.portraitBig),
     portraitSmallFile: (portraits.small && portraits.small.file) ? 'assets/chars/' + portraits.small.file : null,
@@ -493,7 +495,9 @@ function placeholderChar(entry) {
 function createFighter(entry, char, opts) {
   opts = opts || {};
   const idle = char.anims.idle && char.anims.idle.frames[0];
-  const scale = idle ? clamp(248 / idle.h, 0.45, 2.6) : 1;
+  const scale = idle ? clamp(232 / idle.h, 0.45, 2.6) : 1;
+  const sizeScale = char.sizeScale || { x: 1, y: 1 };
+  const scaleX = scale * clamp(sizeScale.x / sizeScale.y, 0.7, 1.15);
   const bodyW = idle ? clamp(idle.w * scale * 0.42, 42, 86) : 56;
   return {
     entry, char, id: entry.id, name: char.name || entry.name, side: entry.side,
@@ -505,7 +509,7 @@ function createFighter(entry, char, opts) {
     state: 'idle', stateT: 0, animT: 0, attack: null, attackDef: null, attackElapsed: 0,
     hasHit: false, spawned: false, crouching: false, blocking: false, flashT: 0,
     combo: 0, comboT: 0, juggle: 0, invuln: 0, ghostLife: char.stats.life,
-    scale, bodyW, bodyH: 218, cmdBuffer: [], lastDir: 'n',
+    scale, scaleX, bodyW, bodyH: 205, cmdBuffer: [], lastDir: 'n',
     ai: { think: 0, hold: emptyInput(), actionCd: 0 },
     sprite: null, shadow: null, lastFrameKey: '',
   };
@@ -744,7 +748,7 @@ function updateFighter(f, opp, input, match) {
   }
 
   // Physics.
-  f.x = clamp(f.x + f.vx, -STAGE_HALF, STAGE_HALF);
+  f.x = clamp(f.x + f.vx, -(match.stageHalf || STAGE_HALF), match.stageHalf || STAGE_HALF);
   if (f.h > 0 || f.vy > 0) {
     f.h += f.vy; f.vy -= 0.82;
     if (f.h <= 0) {
@@ -785,7 +789,7 @@ function updateProjectiles(match) {
   for (let i = ps.length - 1; i >= 0; i--) {
     const p = ps[i];
     p.t++; p.x += p.vx; if (p.hitCd > 0) p.hitCd--;
-    let dead = --p.life <= 0 || Math.abs(p.x) > STAGE_HALF + 160;
+    let dead = --p.life <= 0 || Math.abs(p.x) > (match.stageHalf || STAGE_HALF) + 160;
     // Clash with opposing projectiles.
     for (let j = ps.length - 1; j >= 0 && !dead; j--) {
       const q = ps[j];
@@ -867,6 +871,7 @@ function aiInput(f, opp, match) {
 function createMatch(p1, p2, opts) {
   opts = opts || {};
   return {
+    stageHalf: clamp(num(opts.stageHalf, STAGE_HALF), 520, 880),
     p: [p1, p2], projectiles: [], frame: 0, hitstop: 0, shake: 0,
     timerFrames: (opts.timer || 99) * FPS, training: !!opts.training,
     dummyMode: opts.dummyMode || 'stand', phase: 'fight', winner: -1, koReason: '',
@@ -899,8 +904,8 @@ function stepMatch(match, inputs) {
     const min = 54, d = b.x - a.x;
     if (Math.abs(d) < min) {
       const push = (min - Math.abs(d)) / 2 * (d >= 0 ? 1 : -1);
-      a.x = clamp(a.x - push, -STAGE_HALF, STAGE_HALF);
-      b.x = clamp(b.x + push, -STAGE_HALF, STAGE_HALF);
+      a.x = clamp(a.x - push, -(match.stageHalf || STAGE_HALF), match.stageHalf || STAGE_HALF);
+      b.x = clamp(b.x + push, -(match.stageHalf || STAGE_HALF), match.stageHalf || STAGE_HALF);
     }
   }
   if (match.training) { a.power = 100; b.power = 100; a.life = a.maxLife; b.life = b.maxLife; }
@@ -1197,7 +1202,7 @@ function loadChar(entry) {
       if (!char.placeholder) {
         const pages = char.atlasPages && char.atlasPages.length ? char.atlasPages : [char.atlas || entry.atlas];
         atlasTexs = await Promise.all(pages.map(p => loadTexture(resolveAsset(p))));
-        atlasTexs.forEach(t => { if (t) t.baseTexture.scaleMode = PIXI.SCALE_MODES.NEAREST; });
+        atlasTexs.forEach(t => { if (t) t.baseTexture.scaleMode = PIXI.SCALE_MODES.LINEAR; t.baseTexture.mipmap = PIXI.MIPMAP_MODES.ON; });
         atlasTex = atlasTexs[0] || null;
         if (!atlasTex) { char = placeholderChar(entry); atlasTexs = []; }
       }
@@ -1260,6 +1265,7 @@ function txt(str, size, color, align) {
     stroke: '#0a0a18', strokeThickness: Math.max(2, size / 9), align: align || 'center',
     wordWrap: true, wordWrapWidth: 860,
   });
+  t.resolution = Math.min(window.devicePixelRatio || 1, 2);
   t.anchor.set(align === 'left' ? 0 : align === 'right' ? 1 : 0.5, 0.5);
   return t;
 }
@@ -1472,7 +1478,7 @@ function updateOptions(input) {
 }
 
 /* ---- select screen: 3 rows x 14 cols, DC left block (7x3), Marvel right (7x3) ---- */
-const SEL = { cols: 14, rows: 3, cellW: 57, cellH: 76, gap: 5, x0: 40, y0: 196, midGap: 30 };
+const SEL = { cols: 14, rows: 3, cellW: 54, cellH: 72, gap: 4, x0: 64, y0: 196, midGap: 24 };
 let selCells = [], selCursorG, selHeadTxt, selNameTxt, selStageTxt, selSideTxt;
 let selBigL, selBigR, selNameL, selNameR;
 function gridEntries() {
@@ -1583,7 +1589,7 @@ function queuePortraits() {
       const tex = await loadPortrait(c.entry, false);
       if (tex && c.entry) {
         c.spr.texture = tex;
-        const s = Math.max((SEL.cellW - 4) / tex.width, (SEL.cellH - 4) / tex.height);
+        const s = Math.min((SEL.cellW - 4) / tex.width, (SEL.cellH - 4) / tex.height);
         c.spr.scale.set(s);
         // Crop overflow via a mask the size of the cell.
         if (!c.maskG) {
@@ -1709,7 +1715,7 @@ function setHudPortraits(ctx) {
     loadPortrait(entry, false).then(tex => {
       if (!tex) return;
       spr.texture = tex;
-      const s = Math.max(56 / tex.width, 56 / tex.height);
+      const s = Math.min(56 / tex.width, 56 / tex.height);
       spr.scale.set(s); spr.visible = true;
     });
   });
@@ -1743,9 +1749,9 @@ function refreshHud() {
   const g = hudG;
   g.clear();
   // Life bars (with white/red ghost damage), angled toward the timer.
-  drawBar(g, 84, 46, 356, 22, a.life / a.maxLife, a.ghostLife / a.maxLife, false,
+  drawBar(g, 92, 46, 338, 22, a.life / a.maxLife, a.ghostLife / a.maxLife, false,
     a.life / a.maxLife > 0.3 ? 0x37d67a : 0xff5a4d, 0xf2f2f2);
-  drawBar(g, W - 84 - 356, 46, 356, 22, b.life / b.maxLife, b.ghostLife / b.maxLife, true,
+  drawBar(g, W - 92 - 338, 46, 338, 22, b.life / b.maxLife, b.ghostLife / b.maxLife, true,
     b.life / b.maxLife > 0.3 ? 0x37d67a : 0xff5a4d, 0xf2f2f2);
   // Round pips.
   for (let i = 0; i < ctx.roundsToWin; i++) {
@@ -1755,11 +1761,11 @@ function refreshHud() {
     g.drawCircle(W - 96 - i * 22, 84, 7); g.endFill();
   }
   // Power bars.
-  drawBar(g, 30, H - 52, 330, 16, a.power / 100, 0, false, a.power >= 50 ? 0xffd94d : 0x3a9bff, 0);
-  drawBar(g, W - 30 - 330, H - 52, 330, 16, b.power / 100, 0, true, b.power >= 50 ? 0xffd94d : 0xff5a4d, 0);
+  drawBar(g, 44, H - 52, 318, 16, a.power / 100, 0, false, a.power >= 50 ? 0xffd94d : 0x3a9bff, 0);
+  drawBar(g, W - 44 - 318, H - 52, 318, 16, b.power / 100, 0, true, b.power >= 50 ? 0xffd94d : 0xff5a4d, 0);
   g.lineStyle(2, 0x0a0a18, 0.8);
-  g.moveTo(30 + 165, H - 52); g.lineTo(30 + 165 - 8, H - 36);
-  g.moveTo(W - 30 - 165, H - 52); g.lineTo(W - 30 - 165 + 8, H - 36);
+  g.moveTo(44 + 159, H - 52); g.lineTo(44 + 159 - 8, H - 36);
+  g.moveTo(W - 44 - 159, H - 52); g.lineTo(W - 44 - 159 + 8, H - 36);
 }
 
 /* ---- pause overlay ---- */
@@ -1788,9 +1794,10 @@ function refreshPause() {
 }
 
 /* ---- stage background (layered parallax or single image) ---- */
-let stageSprites = [], stageFloor = null, currentStage = null;
+let stageSprites = [], stageFloor = null, currentStage = null, currentGround = GROUND;
 async function buildStage(stage) {
   currentStage = stage;
+  currentGround = stage ? clamp(num(stage.floory, GROUND), 596, 662) : GROUND;
   bgC.removeChildren();
   fgC.removeChildren();
   stageSprites = [];
@@ -1802,23 +1809,28 @@ async function buildStage(stage) {
   if (currentStage !== stage) return;
   layers.forEach((layer, i) => {
     const tex = loaded[i];
-    if (!tex) return;
-    tex.baseTexture.scaleMode = PIXI.SCALE_MODES.NEAREST;
+    if (!tex || layer.initiallyVisible === false) return; // bgctrl phases not simulated
+    tex.baseTexture.scaleMode = PIXI.SCALE_MODES.LINEAR; tex.baseTexture.mipmap = PIXI.MIPMAP_MODES.ON;
     const parent = layer.layerno >= 1 ? fgC : bgC;
     const copies = [];
     if (layer.hasXY) {
       const w = tex.width * layer.scale, h = tex.height * layer.scaleY;
-      const nx = layer.tile[0] ? 3 : 1, ny = layer.tile[1] ? 2 : 1;
+      const stepX = w + (layer.tileSpacing[0] || 0), stepY = h + (layer.tileSpacing[1] || 0);
+      const nx = layer.tile[0] ? Math.min(24, Math.ceil(2200 / Math.max(1, stepX)) + 2) : 1;
+      const ny = layer.tile[1] ? Math.min(10, Math.ceil(1500 / Math.max(1, stepY)) + 2) : 1;
       for (let ty = 0; ty < ny; ty++) for (let tx = 0; tx < nx; tx++) {
         const spr = new PIXI.Sprite(tex);
         spr.scale.set(layer.scale, layer.scaleY);
         spr.alpha = layer.alpha;
-        if (layer.trans && layer.trans.startsWith('add')) { spr.blendMode = PIXI.BLEND_MODES.ADD; spr.alpha = Math.min(spr.alpha, 0.9); }
+        if (layer.trans === 'add') spr.blendMode = PIXI.BLEND_MODES.ADD;
+        else if (layer.trans === 'add1') { spr.blendMode = PIXI.BLEND_MODES.ADD; spr.alpha = Math.min(spr.alpha, 0.5); }
+        // addalpha = src*a + dst*b in MUGEN: approximated as normal blend (ADD clipped floors to white)
+        else if (layer.trans === 'sub') spr.blendMode = PIXI.BLEND_MODES.MULTIPLY;
         parent.addChild(spr);
-        copies.push({ spr, offX: (tx - (nx > 1 ? 1 : 0)) * (w + (layer.tileSpacing[0] || 0)),
-                      offY: ty * (h + (layer.tileSpacing[1] || 0)) });
+        copies.push({ spr, offX: (tx - Math.floor(nx / 2)) * stepX,
+                      offY: (ty - (ny > 1 ? 1 : 0)) * stepY });
       }
-      stageSprites.push({ layer, copies, drift: 0 });
+      stageSprites.push({ layer, copies, drift: 0, stepX, stepY });
     } else {
       const spr = coverSprite(tex, W * 1.45, H * 1.12);
       spr.alpha = layer.alpha;
@@ -1837,22 +1849,17 @@ async function buildStage(stage) {
         copies: [{ spr, offX: 0, offY: 0 }], cover: true, drift: 0 });
     }
   }
-  // Floor sheen so fighters read against the background.
-  stageFloor = new PIXI.Graphics();
-  stageFloor.beginFill(0x05050d, 0.30);
-  stageFloor.drawRect(0, GROUND + 8, W, H - GROUND);
-  stageFloor.endFill();
-  stageFloor.beginFill(0xffffff, 0.10);
-  stageFloor.drawRect(0, GROUND + 6, W, 3);
-  stageFloor.endFill();
-  bgC.addChild(stageFloor);
+  // No floor overlay: it used to darken the stage's own floor band.
+  stageFloor = null;
   updateStageParallax(0, 0, 1);
 }
 function updateStageParallax(camX, camY, zoom) {
-  const camStage = clamp(camX * 1.35, -620, 620);   // world units -> stage px
+  const camStage = camX;   // stage space is already screen px (x3 localcoord)
+  const dt = (typeof app !== 'undefined' && app && app.ticker) ? Math.min(app.ticker.deltaTime, 3) : 1;
   for (const item of stageSprites) {
     const { layer, copies } = item;
-    item.drift += (layer.velocity ? layer.velocity[0] : 0) * 0.6;
+    item.drift += (layer.velocity ? layer.velocity[0] : 0) * 3 * dt;
+    if (item.stepX > 0 && layer.tile && layer.tile[0]) item.drift = ((item.drift % item.stepX) + item.stepX) % item.stepX;
     for (const { spr, offX, offY } of copies) {
       if (item.cover) {
         spr.position.x = W / 2 - camX * layer.factor;
@@ -1860,7 +1867,7 @@ function updateStageParallax(camX, camY, zoom) {
       } else {
         // 1280-wide stage space, centre-cropped to our 960 screen: x - 160.
         spr.position.x = layer.x - 160 - camStage * layer.factor + offX + item.drift;
-        spr.position.y = layer.y + camY * (layer.factorY || 0) * 1.4 + offY;
+        spr.position.y = layer.y + camY * (layer.factorY || 0) + offY;
       }
     }
   }
@@ -1892,7 +1899,7 @@ function syncFighter(f) {
     const flip = (fr.fh ? -1 : 1) * f.facing;
     const fsx = fr.fscale ? num(fr.fscale[0], 1) : 1, fsy = fr.fscale ? num(fr.fscale[1], 1) : 1;
     const ss = fr.srcScale || 1;
-    f.sprite.scale.set(flip * f.scale * fsx * ss, (fr.fv ? -1 : 1) * f.scale * fsy * ss);
+    f.sprite.scale.set(flip * (f.scaleX || f.scale) * fsx * ss, (fr.fv ? -1 : 1) * f.scale * fsy * ss);
     f.sprite.position.set(f.x + f.facing * fr.ox * f.scale, -f.h + fr.oy * f.scale);
     f.sprite.blendMode = fr.blend ? PIXI.BLEND_MODES.ADD : PIXI.BLEND_MODES.NORMAL;
   } else if (fr && fr.blank) {
@@ -2114,8 +2121,9 @@ async function startRound() {
     f.state = 'intro';
     return f;
   };
-  const p1 = mk(0, l, -270, 1), p2 = mk(1, r, 270, -1);
-  G.match = createMatch(p1, p2, { training: ctx.training, timer: 99 });
+  const p1 = mk(0, l, -215, 1), p2 = mk(1, r, 215, -1);
+  G.match = createMatch(p1, p2, { training: ctx.training, timer: 99,
+    stageHalf: ctx.stage ? Math.max(Math.abs(ctx.stage.boundleft || 300), Math.abs(ctx.stage.boundright || 300)) * 2.6 : STAGE_HALF });
   G.match.phase = 'intro';
   G.matchPhase = 'intro';
   G.phaseT = 85;
@@ -2290,10 +2298,10 @@ let camX = 0, camY = 0, camZoom = 1;
 function renderSync() {
   if (G.screen === 'match' && G.match) {
     const [a, b] = G.match.p;
-    const mid = clamp((a.x + b.x) / 2, -430, 430);
-    const sep = Math.abs(a.x - b.x);
-    const targetZoom = clamp(1.1 - sep / 2400, 0.8, 1.1);
-    const targetY = clamp(Math.max(a.h, b.h) - 190, 0, 150) * 0.55;
+    const camLim = Math.max(0, (G.match.stageHalf || STAGE_HALF) - 370);
+    const mid = clamp((a.x + b.x) / 2, -camLim, camLim);
+    const targetZoom = 1;
+    const targetY = clamp(Math.max(a.h, b.h) - 210, 0, 130) * 0.45;
     camX = lerp(camX, mid, 0.08);
     camY = lerp(camY, targetY, 0.06);
     camZoom = lerp(camZoom, targetZoom, 0.05);
@@ -2304,7 +2312,7 @@ function renderSync() {
       G.shake *= 0.86;
     } else G.shake = 0;
     worldC.scale.set(camZoom);
-    worldC.position.set(W / 2 - camX * camZoom + shX, GROUND + camY * camZoom + shY);
+    worldC.position.set(W / 2 - camX * camZoom + shX, currentGround + camY * camZoom + shY);
     updateStageParallax(camX, camY, camZoom);
     syncFighter(a); syncFighter(b);
     syncProjectiles(G.match);
