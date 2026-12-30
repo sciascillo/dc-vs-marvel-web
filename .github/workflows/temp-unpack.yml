@@ -1,0 +1,32 @@
+name: temp-unpack
+on: workflow_dispatch
+permissions:
+  contents: write
+jobs:
+  unpack:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Unpack fixed publish package
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euxo pipefail
+          mkdir -p /tmp/pkg
+          gh release download temp-fixed-20261230-2342 --pattern 'ultimate-fight-ikemen-publish-fixed.zip' --dir /tmp/pkg
+          unzip -o /tmp/pkg/ultimate-fight-ikemen-publish-fixed.zip -d /tmp/pkg/out
+          find /tmp/pkg/out -type f -printf '%s %p\n' | sort -k2
+          test "$(stat -c%s /tmp/pkg/out/.github/workflows/deploy.yml)" = 2060
+          test "$(stat -c%s /tmp/pkg/out/scripts/prepare_content.py)" = 7467
+          echo '===DEPLOY_YML_START==='
+          cat /tmp/pkg/out/.github/workflows/deploy.yml
+          echo '===DEPLOY_YML_END==='
+          rm -rf /tmp/pkg/out/.github scripts web README.md
+          cp -a /tmp/pkg/out/. .
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git add -A
+          git status --short
+          git diff --cached --stat
+          git commit -m 'Ultimate Fight Ikemen fixed overlay packaging' || echo 'no changes'
+          git push
