@@ -481,6 +481,21 @@ def main():
             f.write(text)
         print("Guarded nil portrait params in external/script/main.lua")
 
+    # Same version skew: start.lua f_loadPalettes() calls animPrepare(a)
+    # with one argument, but the pinned engine binding is
+    # animPrepare(anim, charRef) and reads argument 2 as a number,
+    # crashing character select with "start.lua:3576: Argument 2 is not
+    # a number: nil". The character ref is already in scope as `ref`
+    # (the pinned engine's own start.lua passes it the same way).
+    with open(start_lua, encoding="utf-8", errors="replace") as f:
+        text = f.read()
+    if "\ta = animPrepare(a)\n" in text:
+        text = text.replace("\ta = animPrepare(a)\n",
+                            "\ta = animPrepare(a, ref)\n", 1)
+        with open(start_lua, "w", encoding="utf-8") as f:
+            f.write(text)
+        print("Passed char ref to animPrepare() in external/script/start.lua")
+
     # Keep the original credits inside the shipped content.
     for name in ("Credits.txt", "README AND CREDITS.txt"):
         src = os.path.join(game, name)
