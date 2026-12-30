@@ -25,14 +25,27 @@ jobs:
       - name: Verify game overlay in content.zip (fail on demo-only artifact)
         run: |
           python3 - <<'PY'
-          import zipfile,os,sys
+          import zipfile,os,re
           p="fiiight/web/content.zip"; size=os.path.getsize(p)
-          names=set(zipfile.ZipFile(p).namelist())
+          z=zipfile.ZipFile(p); names=set(z.namelist())
           print(f"content.zip {size/1e6:.0f} MB, {len(names)} entries")
           for req in ["data/system.def","data/select.def","save/config.ini","external/script/main.lua"]:
               assert req in names, f"missing {req}"
           assert any(n.startswith("chars/Superman/") for n in names), "Superman missing - demo shipped"
           assert size>500_000_000, f"content.zip too small {size} - demo shipped, boot panic"
+          cfg=z.read("save/config.ini").decode("utf-8","ignore")
+          assert re.search(r"(?m)^BootLoadingMode\s*=\s*2\s*$",cfg), "BootLoadingMode!=2 shipped"
+          # Stage spr/model must be bare filenames resolving inside stages/
+          # (stages/stages/... double-prefix boot crash regression guard)
+          bad=[]
+          for n in sorted(names):
+              if n.startswith("stages/") and n.lower().endswith(".def"):
+                  t=z.read(n).decode("utf-8","ignore")
+                  for m in re.finditer(r"(?mi)^\s*(?:spr|model)\s*=\s*(\S+)",t):
+                      if "/" in m.group(1) or f"stages/{m.group(1)}" not in names:
+                          bad.append(f"{n}: {m.group(1)}")
+          assert not bad, "broken stage refs: "+", ".join(bad)
+          print("stage refs OK, BootLoadingMode=2 OK")
           PY
       - uses: actions/upload-pages-artifact@v3
         with: {path: fiiight/web}
