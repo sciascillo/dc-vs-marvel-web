@@ -18,7 +18,11 @@ jobs:
           mkdir -p /tmp/pkg
           unzip -o /tmp/pkgdl/ultimate-fight-ikemen-publish.zip -d /tmp/pkg
           find /tmp/pkg -type f | sort
-          rm -rf assets tools index.html CREDITS.txt README.md scripts web .github/workflows
+          echo '===DEPLOY_YML_BEGIN==='
+          cat /tmp/pkg/.github/workflows/deploy.yml
+          echo '===DEPLOY_YML_END==='
+          rm -rf /tmp/pkg/.github
+          rm -rf assets tools index.html CREDITS.txt README.md scripts web
           cp -a /tmp/pkg/. .
           find . -path ./.git -prune -o -type f -print | sort
           git config user.name 'github-actions[bot]'
