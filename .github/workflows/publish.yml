@@ -1,0 +1,44 @@
+name: Publish PixiJS build
+on:
+  push:
+    paths: ['.github/workflows/publish.yml']
+  workflow_dispatch:
+permissions:
+  contents: write
+  pages: write
+  id-token: write
+concurrency:
+  group: pages
+  cancel-in-progress: false
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: Download build zip
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh release download publish-build-wave3-20261230 --pattern 'ultimate-fight-pixi-publish-wave3.zip' --dir /tmp/build
+      - name: Unpack into repo root
+        run: |
+          mkdir -p /tmp/unpacked
+          unzip -q /tmp/build/ultimate-fight-pixi-publish-wave3.zip -d /tmp/unpacked
+          rm -rf assets index.html
+          cp -a /tmp/unpacked/. .
+          ls -la
+          du -sh assets index.html
+      - name: Commit build to main
+        run: |
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git add -A
+          if git diff --cached --quiet; then echo 'No changes'; else git commit -m 'Publish Ultimate Fight PixiJS wave3' && git push; fi
+      - uses: actions/configure-pages@v5
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: .
+      - id: deployment
+        uses: actions/deploy-pages@v4
