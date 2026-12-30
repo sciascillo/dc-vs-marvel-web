@@ -434,7 +434,7 @@ def main():
                 f.write(text)
             print(f"Guarded animSetTrans() calls in external/script/{lua_name}")
 
-# Same version skew: start.lua calls motifIsInherited(), a binding
+    # Same version skew: start.lua calls motifIsInherited(), a binding
     # the pinned engine does not expose, crashing portrait drawing with
     # "attempt to call a non-function object" at start.lua:797. The
     # motif defines p1/p2 face offsets explicitly (not inherited), so
@@ -507,25 +507,59 @@ def main():
     with open(system_zss, encoding="utf-8", errors="replace") as f:
         text = f.read()
     reversal_old = (
-            "# Reversal frame handling\n"
-            "# If a player just got out of a hit state and regained control, execute their state -1 code again\n"
-            "# This allows them to counter attack on the first possible frame\n"
-            "if !isHelper && pauseTime = 0 {\n"
-            "\tif !inCustomState {\n"
-            "\t\tif !inRunState && time = 0 && ctrl && moveType = I && !map(_iksys_reversal_prevctrl) && map(_iksys_reversal_gothit) {\n"
-            "\t\t\trunState{value: -1}\n"
-            "\t\t}\n"
-            "\t}\n"
-            "\t# Update flags to compare them in the next frame\n"
-            "\tmap(_iksys_reversal_gothit) := moveType = H || stateNo = const(StateDownedGetHit_gettingUp);\n"
-            "\tmap(_iksys_reversal_prevctrl) := ctrl;\n"
-            "}\n"
-            "\n")
+        "# Reversal frame handling\n"
+        "# If a player just got out of a hit state and regained control, execute their state -1 code again\n"
+        "# This allows them to counter attack on the first possible frame\n"
+        "if !isHelper && pauseTime = 0 {\n"
+        "\tif !inCustomState {\n"
+        "\t\tif !inRunState && time = 0 && ctrl && moveType = I && !map(_iksys_reversal_prevctrl) && map(_iksys_reversal_gothit) {\n"
+        "\t\t\trunState{value: -1}\n"
+        "\t\t}\n"
+        "\t}\n"
+        "\t# Update flags to compare them in the next frame\n"
+        "\tmap(_iksys_reversal_gothit) := moveType = H || stateNo = const(StateDownedGetHit_gettingUp);\n"
+        "\tmap(_iksys_reversal_prevctrl) := ctrl;\n"
+        "}\n"
+        "\n")
     if reversal_old in text:
         text = text.replace(reversal_old, "", 1)
         with open(system_zss, "w", encoding="utf-8") as f:
             f.write(text)
         print("Removed reversal block from data/system.zss")
+
+    # Same version skew: the newer data/*.zss call the version triggers
+    # with a component argument -- mugenVersion(major) / ikemenVersion
+    # (major|minor) -- but the pinned engine exposes both as bare float
+    # triggers (mugenVersion < 1.0 in its own training.zss/common1),
+    # so compiling training.zss at boot fails with "data/training.zss:
+    # 108: No comparison operator / Token = '(' / String = 'major) = 0'"
+    # (main.lua:3765). Rewrite every component check in data/*.zss to
+    # the pinned float form: major = 0 -> < 1.0, major = 1 -> >= 1.0
+    # (the engine maps mugenver 1.0/1.1 to 1.0/1.1, anything else below
+    # 1.0), and activetag.zss's WinMugen test (ikemen major/minor both
+    # 0 and mugen major != 1) to ikemenVersion < 0.1 (absent or 0.0.x)
+    # and mugenVersion < 1.0.
+    version_fixed = 0
+    data_dir = os.path.join(game, "data")
+    for fn in os.listdir(data_dir):
+        if not fn.lower().endswith(".zss"):
+            continue
+        path = os.path.join(data_dir, fn)
+        with open(path, encoding="utf-8", errors="replace") as f:
+            text = f.read()
+        fixed = text.replace(
+            "ikemenVersion(major) = 0 && ikemenVersion(minor) = 0 "
+            "&& mugenVersion(major) != 1",
+            "ikemenVersion < 0.1 && mugenVersion < 1.0")
+        fixed = fixed.replace("mugenVersion(major) = 0",
+                              "mugenVersion < 1.0")
+        fixed = fixed.replace("mugenVersion(major) = 1",
+                              "mugenVersion >= 1.0")
+        if fixed != text:
+            version_fixed += 1
+            with open(path, "w", encoding="utf-8") as f:
+                f.write(fixed)
+    print(f"Rewrote version-trigger checks in {version_fixed} data/*.zss files")
 
     # Keep the original credits inside the shipped content.
     for name in ("Credits.txt", "README AND CREDITS.txt"):
