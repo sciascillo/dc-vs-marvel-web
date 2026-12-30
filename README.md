@@ -1,6 +1,21 @@
-<p align="center"><img src="assets/ultimate-fight-logo.png" alt="Ultimate Fight" width="480"></p>
+<p align="center"><img src="assets/logo.png" alt="Ultimate Fight" width="420"></p>
 
-# DC vs Marvel — Web (Ikemen GO WASM)
+# Ultimate Fight — prototipo JS (DC vs Marvel)
+
+Ricostruzione da zero in JavaScript leggero: sprite, animazioni, stage e
+musiche estratti dal gioco originale e convertiti in atlanti web
+(`tools/convert.py`, SFF v1/v2 + AIR → PNG/JSON). Niente più download da
+778 MB né motore WASM che si blocca: la pagina parte subito.
+
+Prototipo giocabile: titolo, menu Arcade/Versus CPU/Versus 2P/Training,
+selezione personaggio, versus, match con CPU, lifebar/timer/round/power,
+speciali, super, effetti e suoni. Eroi in questa ondata: Superman, Batman,
+Wonder Woman, Flash, Captain America, Iron Man, Thor, Spider-Man.
+Stage: Metropolis Rooftop, Gotham City, Asgard Bifrost, Oa Moon.
+Prossime ondate: resto del roster fino a 42, poi espansione a 62.
+
+La precedente versione Ikemen GO WASM resta nella storia della repo
+(`scripts/prepare_content.py`).
 
 Porting web giocabile nel browser di **DC vs Marvel: IkemenB**, picchiaduro
 fan-made su motore Ikemen GO: 42 personaggi (21 DC / 21 Marvel), stage,
