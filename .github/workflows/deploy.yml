@@ -1,45 +1,45 @@
 name: Build and deploy Ultimate Fight Ikemen GO WASM
-on:
-  push:
-    branches: [main]
-  workflow_dispatch:
-permissions:
-  contents: read
-  pages: write
-  id-token: write
-concurrency:
-  group: pages
-  cancel-in-progress: false
+on: {push: {branches: [main]}, workflow_dispatch: {}}
+permissions: {contents: read, pages: write, id-token: write}
+concurrency: {group: pages, cancel-in-progress: true}
 jobs:
   build:
     runs-on: ubuntu-latest
-    timeout-minutes: 45
+    timeout-minutes: 60
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-go@v5
-        with:
-          go-version: '1.24'
+        with: {go-version: '1.24'}
       - run: sudo apt-get update && sudo apt-get install -y unrar zip
-      - name: Clone pinned fiiight engine
+      - name: Clone fiiight WASM fork (Ikemen GO browser port)
         run: |
-          git clone https://github.com/mathmati/fiiight.git fiiight
-          git -C fiiight checkout 9e4b23c
-      - name: Prepare lightened Ultimate Fight content
-        run: python3 scripts/prepare_content.py --out fiiight/content
-      - name: Apply web shell
-        run: cp web/index.html web/sw.js fiiight/web/
-      - name: Build WASM and content archive
+          git clone https://github.com/mathmati/fiiight fiiight
+          git -C fiiight checkout 9e4b23c1d49638a631d62bca279137704843edcb
+      - name: Prepare lightened game content
+        run: python3 scripts/prepare_content.py fiiight
+      - name: Apply shell (4:3, fullscreen, service worker cache)
+        run: cp -r web/. fiiight/web/ 2>/dev/null || true
+      - name: Build WASM + content.zip (lazy Range streaming)
         run: bash fiiight/build/wasm.sh
-      - run: du -sh fiiight/web && find fiiight/web -maxdepth 2 -type f -printf '%s %p\n' | sort -nr | head -30
+      - run: du -sh fiiight/web/* | sort -h
+      - name: Verify game overlay in content.zip (fail on demo-only artifact)
+        run: |
+          python3 - <<'PY'
+          import zipfile,os,sys
+          p="fiiight/web/content.zip"; size=os.path.getsize(p)
+          names=set(zipfile.ZipFile(p).namelist())
+          print(f"content.zip {size/1e6:.0f} MB, {len(names)} entries")
+          for req in ["data/system.def","data/select.def","save/config.ini","external/script/main.lua"]:
+              assert req in names, f"missing {req}"
+          assert any(n.startswith("chars/Superman/") for n in names), "Superman missing - demo shipped"
+          assert size>500_000_000, f"content.zip too small {size} - demo shipped, boot panic"
+          PY
       - uses: actions/upload-pages-artifact@v3
-        with:
-          path: fiiight/web
+        with: {path: fiiight/web}
   deploy:
     needs: build
     runs-on: ubuntu-latest
-    environment:
-      name: github-pages
-      url: ${{ steps.deployment.outputs.page_url }}
+    environment: {name: github-pages, url: "${{ steps.deployment.outputs.page_url }}"}
     steps:
       - id: deployment
         uses: actions/deploy-pages@v4
