@@ -561,6 +561,73 @@ def main():
                 f.write(fixed)
     print(f"Rewrote version-trigger checks in {version_fixed} data/*.zss files")
 
+    # Same version skew: the newer engine fills missing motif input
+    # bindings (*.key) from data/system.base.def defaults, but the
+    # pinned engine does not, so team select crashes with
+    # "start.lua:3395: attempt to index a non-table object(nil) with
+    # key 'key'" (motif.select_info.p1.teammenu.cancel is nil: the
+    # screenpack's system.def defines no *.key lines at all). Copy
+    # every *.key default from system.base.def into system.def,
+    # section by section, skipping keys already defined. Only input
+    # bindings are merged, so no visual defaults change.
+    base_def = os.path.join(game, "data", "system.base.def")
+    system_def = os.path.join(game, "data", "system.def")
+    if os.path.exists(base_def) and os.path.exists(system_def):
+        import re as _re
+        key_re = _re.compile(r"^\s*([\w.]*\.key)\s*=")
+        sec_re = _re.compile(r"^\s*\[([^\]]+)\]")
+        defaults = {}
+        section = None
+        with open(base_def, encoding="utf-8", errors="replace") as f:
+            for line in f:
+                m = sec_re.match(line)
+                if m:
+                    section = m.group(1).strip().lower()
+                    continue
+                m = key_re.match(line)
+                if m and section:
+                    defaults.setdefault(section, []).append(
+                        (m.group(1).lower(), line.strip()))
+        with open(system_def, encoding="utf-8", errors="replace") as f:
+            sys_lines = f.read().splitlines()
+        existing = set()
+        section = None
+        for line in sys_lines:
+            m = sec_re.match(line)
+            if m:
+                section = m.group(1).strip().lower()
+                continue
+            m = key_re.match(line)
+            if m and section:
+                existing.add((section, m.group(1).lower()))
+        missing = {sec: [text for key, text in items
+                         if (sec, key) not in existing]
+                   for sec, items in defaults.items()}
+        missing = {sec: items for sec, items in missing.items() if items}
+        out = []
+        section = None
+        inserted = 0
+        for line in sys_lines:
+            m = sec_re.match(line)
+            if m:
+                if section in missing:
+                    out.extend(missing.pop(section))
+                    inserted += 1
+                section = m.group(1).strip().lower()
+            out.append(line)
+        if section in missing:
+            out.extend(missing.pop(section))
+            inserted += 1
+        for sec, items in missing.items():
+            out.append(f"[{sec.title()}]")
+            out.extend(items)
+            inserted += 1
+        with open(system_def, "w", encoding="utf-8") as f:
+            f.write("\n".join(out) + "\n")
+        total = sum(len(v) for v in defaults.values())
+        print(f"Merged default *.key bindings from system.base.def "
+              f"into system.def ({total} defaults, {inserted} sections)")
+
     # Keep the original credits inside the shipped content.
     for name in ("Credits.txt", "README AND CREDITS.txt"):
         src = os.path.join(game, name)
