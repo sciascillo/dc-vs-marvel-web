@@ -20,18 +20,19 @@ jobs:
           find /tmp/out -type f | sort
           wc -c /tmp/out/.github/workflows/deploy.yml /tmp/out/scripts/prepare_content.py /tmp/out/web/main.js
           test -f /tmp/out/README.md
-          test -d /tmp/out/scripts
-          test -d /tmp/out/web
           test -f /tmp/out/web/main.js
-          test -f /tmp/out/.github/workflows/deploy.yml
-          cat /tmp/out/.github/workflows/deploy.yml
-          rm -rf .github scripts web README.md
-          cp -a /tmp/out/. .
-          ls -la
+          echo '===DEPLOY-DIFF-START==='
+          diff -u .github/workflows/deploy.yml /tmp/out/.github/workflows/deploy.yml || true
+          echo '===DEPLOY-DIFF-END==='
+          echo '===DEPLOY-NEW-START==='
+          cat -n /tmp/out/.github/workflows/deploy.yml
+          echo '===DEPLOY-NEW-END==='
+          rm -rf scripts web README.md
+          cp -a /tmp/out/scripts /tmp/out/web /tmp/out/README.md .
           find . -path ./.git -prune -o -type f -print | sort
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add -A
+          git add -A -- scripts web README.md
           git status --short
           git commit -m "Publish fixed2 Ikemen WASM web build (add web/main.js)"
           git push origin HEAD:main
