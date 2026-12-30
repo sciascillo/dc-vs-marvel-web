@@ -54,8 +54,46 @@ def patch(path,fn):
     p=out/path
     if p.exists():
         t=p.read_text(errors="ignore"); p.write_text(fn(t))
+# system.def: merge default motif *.key bindings from system.base.def (run #17:
+# screenpack defines none, pinned engine does not fill defaults -> start.lua:3395
+# nil .key). Insert each missing key at end of its same-named section.
+def merge_motif_keys(t):
+    base=out/"data/system.base.def"
+    if not base.exists(): return t
+    section=None; wanted={}
+    for line in base.read_text(errors="ignore").splitlines():
+        m=re.match(r"\s*\[([^\]]+)\]",line)
+        if m: section=m.group(1).strip().lower(); continue
+        if section and re.match(r"\s*[\w.]+\.key\s*=",line):
+            wanted.setdefault(section,[]).append(line.strip())
+    have=set(); _sec=None
+    for _l in t.splitlines():
+        _m=re.match(r"\s*\[([^\]]+)\]",_l)
+        if _m: _sec=_m.group(1).strip().lower(); continue
+        _m=re.match(r"\s*([\w.]+\.key)\s*=",_l)
+        if _m and _sec: have.add((_sec,_m.group(1).strip().lower()))
+    lines=t.splitlines(); out_lines=[]; cur=None; inserted=set()
+    def flush(sec):
+        for kv in wanted.get(sec,[]):
+            name=kv.split("=")[0].strip().lower()
+            if (sec,name) not in have and (sec,name) not in inserted:
+                out_lines.append(kv); inserted.add((sec,name))
+    for line in lines:
+        m=re.match(r"\s*\[([^\]]+)\]",line)
+        if m:
+            if cur: flush(cur)
+            cur=m.group(1).strip().lower()
+        out_lines.append(line)
+    if cur: flush(cur)
+    for sec,kvs in wanted.items():  # sections absent from screenpack: append whole
+        missing=[kv for kv in kvs if (sec,kv.split("=")[0].strip().lower()) not in have|inserted]
+        if missing:
+            out_lines.append(f"[{sec.title()}]"); out_lines.extend(missing)
+            inserted|={(sec,kv.split("=")[0].strip().lower()) for kv in missing}
+    return "\n".join(out_lines)+"\n"
 # system.def: no boot storyboards (fast), team mode names, all title items, Enter confirms
 def sysdef(t):
+    t=merge_motif_keys(t)
     t=re.sub(r"(?mi)^\s*(logo|intro)\.storyboard\s*=.*",r"\1.storyboard =",t)
     t=re.sub(r"(?mi)^\s*teammenu\.itemname\.single\s*=.*","teammenu.itemname.single = Single",t)
     t=re.sub(r"(?mi)^\s*teammenu\.itemname\.simul\s*=.*","teammenu.itemname.simul = Simul",t)
@@ -135,7 +173,49 @@ for rel in ["external/script/main.lua","external/script/start.lua"]:
     t=t.replace("motif.select_info.stage.skip.previous.key","motif.select_info.cell.up.key")
     t=t.replace("motif.select_info.stage.skip.next.key","motif.select_info.cell.down.key")
     t=re.sub(r"(?m)^(\s*)a = animPrepare\(a\)$",r"\1a = animPrepare(a, ref)",t)
+    # Portrait anim numeric vs list (run #7 main.lua:763 ipairs number) +
+    # nil params (run #12 f_animSprLookups/f_sprList): normalize/guard.
+    t=t.replace("local function f_animList(anims)\n\tlocal t = {}\n\tfor _, a in ipairs(anims) do",
+                "local function f_animList(anims)\n\tlocal t = {}\n"
+                "\tif type(anims) == 'number' then anims = {anims} end\n"
+                "\tif type(anims) ~= 'table' then return t end\n"
+                "\tfor _, a in ipairs(anims) do")
+    t=t.replace("function main.f_sprList(params)\n\tlocal t = {}\n\tlocal spr = params.spr",
+                "function main.f_sprList(params)\n\tlocal t = {}\n"
+                "\tif params == nil or type(params.spr) ~= 'table' then return t end\n"
+                "\tlocal spr = params.spr")
+    t=t.replace("function main.f_animSprLookups(params)\n\tlocal t = {}\n\tfor _, a in ipairs(f_animList(params.anim)) do",
+                "function main.f_animSprLookups(params)\n\tlocal t = {}\n"
+                "\tif params == nil then return t end\n"
+                "\tfor _, a in ipairs(f_animList(params.anim)) do")
     p.write_text(t)
+# CI assert: every Lua guard from runs #6-20 present in shipped scripts
+_main=(out/"external/script/main.lua").read_text(errors="ignore")
+_start=(out/"external/script/start.lua").read_text(errors="ignore")
+_both=_main+_start
+for marker in ["if startPreloads then startPreloads() end",                      # #6
+               "if type(anims) == 'number' then anims = {anims} end",          # #7
+               "if params == nil or type(params.spr) ~= 'table' then return t end",  # #7/#12
+               "if params == nil then return t end",                            # #12
+               "if animSetTrans and params.alpha then",                         # #8
+               "motifIsInherited and motifIsInherited(offsetKey)",              # #9
+               "a = animPrepare(a, ref)",                                       # #13
+               "resolveCharDef and resolveCharDef(def) or def",                 # #19
+               "resolveStageDef and resolveStageDef(def) or def",               # #19
+               "motif.select_info.cancel.key",                                  # #18
+               "motif.select_info.cell.left.key",                               # #20
+               "motif.select_info.cell.right.key",
+               "motif.select_info.cell.up.key",
+               "motif.select_info.cell.down.key"]:
+    assert marker in _both, f"Lua guard missing: {marker}"
+for bad in ["teammenu.cancel.key","select_info.stage.previous.key",
+            "select_info.stage.next.key","select_info.stage.skip"]:
+    assert bad not in _both, f"unguarded motif key path remains: {bad}"
+assert not re.search(r"(?m)^\s*a = animPrepare\(a\)$",_both), "animPrepare(a) unguarded remains"
+_sys=(out/"data/system.def").read_text(errors="ignore")
+_nkeys=len(re.findall(r"(?m)^\s*[\w.]+\.key\s*=",_sys))
+assert _nkeys>=80, f"motif *.key merge incomplete: {_nkeys} keys in system.def"
+print(f"Lua guards OK, motif keys merged: {_nkeys}")
 total=sum(p.stat().st_size for p in out.rglob("*") if p.is_file())
 nfiles=sum(1 for p in out.rglob("*") if p.is_file())
 print(f"overlay {total/1e6:.0f} MB, {nfiles} files")
