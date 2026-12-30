@@ -631,12 +631,31 @@ def main():
             out.extend(items)
             inserted += 1
         # Title menu sits too low (pos y=158, spacing 16, 5 visible
-        # items -> last item past the 240p bottom, OPTIONS cut live
-        # 2026-12-30). Lift and tighten it inside the frame.
-        out = [re.sub(r"^(\s*menu\.pos\s*=\s*159\s*,\s*)158\s*$",
-                      r"\g<1>138", ln) for ln in out]
-        out = [re.sub(r"^(\s*menu\.item\.spacing\s*=\s*0\s*,\s*)16\s*$",
-                      r"\g<1>14", ln) for ln in out]
+        # items -> OPTIONS/QUIT cut live 2026-12-30, still cut at
+        # y=138/spacing 14 because only 5 of 7 items are in the
+        # window). Show all 7 items, lifted and tightened inside
+        # the 240p frame: 124 + 6*13 = 202.
+        out = [re.sub(r"^(\s*menu\.pos\s*=\s*159\s*,\s*)\d+\s*$",
+                      r"\g<1>124", ln) for ln in out]
+        out = [re.sub(r"^(\s*menu\.item\.spacing\s*=\s*0\s*,\s*)\d+\s*$",
+                      r"\g<1>13", ln) for ln in out]
+        out = [re.sub(r"^(\s*menu\.window\.visibleitems\s*=\s*)\d+\s*$",
+                      r"\g<1>7", ln) for ln in out]
+        # Team menu offered only TAG live 2026-12-30: the screenpack
+        # blanks teammenu.itemname.single/simul/turns, and the pinned
+        # engine builds the item list from named entries only, so
+        # SINGLE was unreachable. Name every mode (base defaults).
+        for mode, label in (("single", "Single"), ("simul", "Simul"),
+                            ("turns", "Turns"), ("tag", "Tag")):
+            out = [re.sub(r"^(\s*teammenu\.itemname\." + mode +
+                          r"\s*=).*$", r"\g<1> " + label, ln)
+                   for ln in out]
+        # Skip logo/intro storyboards at boot: they fetch ~23MB
+        # (data/Intro + intro.sff) and play a long intro before the
+        # title menu in the browser (live 2026-12-30). Blank them so
+        # boot goes straight to PRESS START / title.
+        out = [re.sub(r"^(\s*(?:logo|intro)\.storyboard\s*=).*$",
+                      r"\g<1>", ln) for ln in out]
         with open(system_def, "w", encoding="utf-8") as f:
             f.write("\n".join(out) + "\n")
         total = sum(len(v) for v in defaults.values())
