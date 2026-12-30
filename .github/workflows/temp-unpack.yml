@@ -18,7 +18,7 @@ jobs:
           rm -rf /tmp/out && mkdir -p /tmp/out
           unzip -q /tmp/p.zip -d /tmp/out
           find /tmp/out -type f | sort
-          wc -c /tmp/out/.github/workflows/deploy.yml /tmp/out/scripts/prepare-web-assets.sh /tmp/out/web/main.js
+          wc -c /tmp/out/.github/workflows/deploy.yml /tmp/out/scripts/prepare_content.py /tmp/out/web/main.js
           test -f /tmp/out/README.md
           test -d /tmp/out/scripts
           test -d /tmp/out/web
