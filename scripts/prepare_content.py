@@ -716,6 +716,49 @@ def main():
     print("Guarded resolveCharDef/resolveStageDef calls "
           "in external/script/main.lua")
 
+    # Visual root cause (Francesco, 2026-12-30: sprites/HUD/select all
+    # wrong): save/config.ini was never shipped, so the pinned engine
+    # fell back to its embedded defaults -- Motif=data/ikemen1/system.def
+    # (HD 1280x720 screenpack) and GameWidth/Height 1280x720 -- instead
+    # of the game's own config (Motif=data/system.def, 960x720, 4:3).
+    # That is why the menu showed the Ikemen GO HD motif, the select
+    # grid was an 8-column trapezoid with empty rows, lifebars were
+    # tiny in a corner and sprites/camera were stretched. The shipped
+    # save/config.ini below fixes the motif/resolution; here we fix
+    # the page shell to a smaller 4:3 stage (max 960x720, centred,
+    # like early Akiba Brawlers) and migrate browsers that already
+    # persisted the wrong HD config in localStorage (the fs-shim
+    # restores /save/ from localStorage over the shipped file).
+    index_html = os.path.join(fiiight, "web", "index.html")
+    if os.path.exists(index_html):
+        with open(index_html, encoding="utf-8", errors="replace") as f:
+            html = f.read()
+        html = html.replace(
+            "width: min(100vw, calc(100vh * 16 / 9));",
+            "width: min(960px, 100vw, calc(100vh * 4 / 3));")
+        html = html.replace(
+            "height: min(100vh, calc(100vw * 9 / 16));",
+            "height: min(720px, 100vh, calc(100vw * 3 / 4));")
+        html = html.replace(
+            '<canvas id="ikemen-canvas" width="1280" height="720">',
+            '<canvas id="ikemen-canvas" width="960" height="720">')
+        html = html.replace("<title>Ikemen GO</title>",
+                            "<title>Ultimate Fight</title>")
+        migration = (
+            "<script>try{for(var i=localStorage.length-1;i>=0;i--){"
+            "var k=localStorage.key(i);"
+            "if(k&&k.indexOf('save/config.ini')>=0){"
+            "var v=atob(localStorage.getItem(k)||'');"
+            "if(v.indexOf('ikemen1')>=0||/GameWidth\\s*=\\s*1280/.test(v))"
+            "localStorage.removeItem(k);}}}catch(e){}</script>\n")
+        if "save/config.ini" not in html:
+            html = html.replace('<script src="wasm_exec.js"></script>',
+                                migration +
+                                '<script src="wasm_exec.js"></script>', 1)
+        with open(index_html, "w", encoding="utf-8") as f:
+            f.write(html)
+        print("Patched web shell to 4:3 max 960x720 + config migration")
+
     # Keep the original credits inside the shipped content.
     for name in ("Credits.txt", "README AND CREDITS.txt"):
         src = os.path.join(game, name)
@@ -737,6 +780,25 @@ def main():
         p = os.path.join(content, junk)
         if os.path.isdir(p):
             shutil.rmtree(p)
+    # Ship the game's own save/config.ini (Motif=data/system.def,
+    # GameWidth/Height 960x720) -- without it the engine defaults to
+    # the HD ikemen1 motif at 1280x720 and every screen is wrong.
+    # Only config.ini ships, not the author's stats/logs/replays.
+    cfg_src = os.path.join(game, "save", "config.ini")
+    if os.path.exists(cfg_src):
+        with open(cfg_src, encoding="utf-8", errors="replace") as f:
+            cfg = f.read()
+        cfg = re.sub(r"(?m)^(\s*Motif\s*=\s*).*$",
+                     r"\g<1>data/system.def", cfg, count=1)
+        cfg = re.sub(r"(?m)^(\s*GameWidth\s*=\s*).*$",
+                     r"\g<1>960", cfg, count=1)
+        cfg = re.sub(r"(?m)^(\s*GameHeight\s*=\s*).*$",
+                     r"\g<1>720", cfg, count=1)
+        os.makedirs(os.path.join(content, "save"), exist_ok=True)
+        with open(os.path.join(content, "save", "config.ini"), "w",
+                  encoding="utf-8") as f:
+            f.write(cfg)
+        print("Shipped save/config.ini (system.def motif, 960x720)")
     removed = 0
     for base, _dirs, files in os.walk(content):
         for fn in files:
