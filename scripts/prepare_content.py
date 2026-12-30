@@ -653,6 +653,43 @@ def main():
         print("Pointed team menu cancel at select_info.cancel.key "
               "in external/script/start.lua")
 
+    # Same version skew, same shape: the newer start.lua stage menu
+    # (f_stageMenu, reached when PRACTICE lets the player pick a
+    # stage) reads motif.select_info.stage.previous/next/skip.*.key,
+    # but the pinned engine's motif schema has no stage.previous /
+    # stage.next / stage.skip entries at all (its own start.lua
+    # navigates the stage list with cell.left/right/up/down.key), so
+    # the merged stage.*.key lines are ignored and starting a
+    # training match crashes with "start.lua:4225: attempt to index
+    # a non-table object(nil) with key 'key'" (seen live 2026-12-30,
+    # after the resolveCharDef guard let PRACTICE reach stage
+    # select). Point the newer script at the bindings the pinned
+    # engine actually provides; the defaults are the same keys
+    # (previous L = left, next R = right, skip.previous U = up,
+    # skip.next D = down).
+    with open(start_lua, encoding="utf-8", errors="replace") as f:
+        text = f.read()
+    stage_key_map = [
+        ("motif.select_info.stage.previous.key",
+         "motif.select_info.cell.left.key"),
+        ("motif.select_info.stage.next.key",
+         "motif.select_info.cell.right.key"),
+        ("motif.select_info.stage.skip.previous.key",
+         "motif.select_info.cell.up.key"),
+        ("motif.select_info.stage.skip.next.key",
+         "motif.select_info.cell.down.key"),
+    ]
+    stage_keys_fixed = 0
+    for old_key, new_key in stage_key_map:
+        if old_key in text:
+            text = text.replace(old_key, new_key)
+            stage_keys_fixed += 1
+    if stage_keys_fixed:
+        with open(start_lua, "w", encoding="utf-8") as f:
+            f.write(text)
+        print(f"Pointed {stage_keys_fixed} stage menu keys at "
+              "cell.left/right/up/down.key in external/script/start.lua")
+
     # Same version skew: main.lua f_findCharRef()/f_findStageRef()
     # call resolveCharDef()/resolveStageDef(), bindings the pinned
     # engine does not expose, crashing PRACTICE with "main.lua:634:
