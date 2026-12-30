@@ -27,6 +27,12 @@
   #touch button.on{background:#ffd94d;color:#16162c}
   @media (pointer:coarse){#touch{display:flex}}
   body.touch-on #touch{display:flex}
+  body.screen-large #wrap{width:min(1240px,98vw,calc((100dvh - 150px)*4/3))}
+  #wrap:fullscreen{width:100vw;height:100vh;aspect-ratio:auto;border-radius:0;outline:none}
+  #bar{display:flex;gap:8px;align-items:center;justify-content:center;flex-wrap:wrap}
+  #bar button{background:#1c1c34;color:#dfe9ff;border:2px solid #45457a;border-radius:999px;
+    padding:8px 16px;font-weight:800;font-size:14px;cursor:pointer}
+  #bar button:hover{background:#ffd94d;color:#16162c}
 </style>
 </head>
 <body>
@@ -39,9 +45,10 @@
        (es. <b>python3 -m http.server</b>), perché <b>file://</b> blocca il caricamento di roster e sprite.</p>
   </div>
 </div>
+<div id="bar"><button id="fsBtn" type="button">Schermo intero</button></div>
 <div id="touch">
-  <button data-k="left">◀</button><button data-k="right">▶</button>
-  <button data-k="up">▲</button><button data-k="down">▼</button>
+  <button data-k="left">&lt;</button><button data-k="right">&gt;</button>
+  <button data-k="up">^</button><button data-k="down">v</button>
   <button data-k="lp">A Pugno</button><button data-k="lk">S Calcio</button>
   <button data-k="hp">D Forte</button><button data-k="hk">E Calcio F.</button>
   <button data-k="special">Q Speciale</button><button data-k="super">W SUPER</button>
@@ -50,12 +57,12 @@
 <div class="keys">
   <b>P1</b> frecce · <b>A</b> pugno leggero (avanti+A medio) · <b>S</b> calcio leggero (avanti+S medio) ·
   <b>D</b> pugno forte (avanti+D vicino = presa) · <b>E</b> calcio forte · <b>Q</b> speciale · <b>W</b> SUPER ·
-  ↓+colpo = accovacciato · in aria+colpo = aereo · indietro = parata · <b>Enter</b> conferma · <b>Esc</b> pausa/indietro<br>
-  Speciali anche con comandi: <b>↓↘→+colpo</b> proiettile · <b>↓↙←+colpo</b> scatto · <b>→↓↘+colpo</b> antiaerea<br>
+  giu+colpo = accovacciato · in aria+colpo = aereo · indietro = parata · <b>Enter</b> conferma · <b>Esc</b> pausa/indietro<br>
+  Speciali anche con comandi: <b>giu, avanti+colpo</b> proiettile · <b>giu, indietro+colpo</b> scatto · <b>avanti, giu, avanti+colpo</b> antiaerea<br>
   <b>P2</b> <b>F/G</b> muovi · <b>R</b> salta · <b>V</b> giù · <b>1</b> PL <b>2</b> PM <b>3</b> PF <b>4</b> CL <b>5</b> CM <b>6</b> CF ·
   SUPER P2 = <b>2+5</b> · Gamepad supportato (P1 pad 1, P2 pad 2) · <b>M</b> muto
 </div>
-<footer>Ultimate Fight — motore PixiJS WebGL2, timestep fisso 60 fps. Dati attesi in <b>assets/</b> accanto a questa pagina.</footer>
+<footer>Ultimate Fight — fan game non commerciale, motore PixiJS WebGL2. Tasto <b>F</b>: schermo intero.</footer>
 
 <script src="https://cdn.jsdelivr.net/npm/pixi.js@7.4.3/dist/pixi.min.js"
         onerror="var s=document.createElement('script');s.src='https://cdnjs.cloudflare.com/ajax/libs/pixi.js/7.4.2/pixi.min.js';s.onload=function(){window.__ufBoot&&window.__ufBoot()};s.onerror=function(){window.__ufFail&&window.__ufFail()};document.head.appendChild(s)"></script>
@@ -85,6 +92,8 @@ const lerp = (a, b, t) => a + (b - a) * t;
 const num = (v, d) => (typeof v === 'number' && isFinite(v)) ? v : (v != null && isFinite(+v) ? +v : d);
 const slugify = s => String(s || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '')
   .replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '');
+const cleanName = n => String(n || '?').replace(/\s+by\s+.*$/i, '').replace(/[-_ ]?VSD$/i, '')
+  .replace(/\s+/g, ' ').trim() || '?';
 const pretty = id => String(id || '?').replace(/[-_]+/g, ' ').replace(/\b\w/g, c => c.toUpperCase());
 const asArray = v => Array.isArray(v) ? v : (v == null ? [] : [v]);
 
@@ -114,7 +123,7 @@ function normalizeRoster(data) {
     const sideRaw = String(o.side || o.team || o.universe || '').toUpperCase();
     return {
       id,
-      name: o.displayName || o.name || (o.folder ? String(o.folder).replace(/([a-z])([A-Z])/g, '$1 $2') : pretty(id)),
+      name: cleanName(o.displayName || o.name || (o.folder ? String(o.folder).replace(/([a-z])([A-Z])/g, '$1 $2') : pretty(id))),
       row: (typeof o.row === 'number') ? o.row : null,
       col: (typeof o.col === 'number') ? o.col : null,
       order: num(o.order, 1),
@@ -157,9 +166,11 @@ function normalizeStages(data, rosterStages) {
         tileSpacing: Array.isArray(lo.tilespacing) ? lo.tilespacing : [0, 0],
         trans: lo.trans || 'none',
         velocity: Array.isArray(lo.velocity) ? lo.velocity : [0, 0],
-        layerno: num(lo.layerno, 0),
+        layerno: num(lo.layerno, 0), name: lo.name || '',
         initiallyVisible: lo.initiallyVisible !== false,
         alpha: Array.isArray(lo.alpha) ? clamp(num(lo.alpha[0], 256) / Math.max(1, num(lo.alpha[0], 256) + num(lo.alpha[1], 256)), 0, 1) : clamp(num(lo.alpha, 1), 0, 1),
+        alphaSrc: Array.isArray(lo.alpha) ? clamp(num(lo.alpha[0], 256) / 256, 0, 1) : null,
+        alphaDst: Array.isArray(lo.alpha) ? clamp(num(lo.alpha[1], 256) / 256, 0, 1) : null,
       };
     }).filter(l => l.image);
     return {
@@ -169,6 +180,7 @@ function normalizeStages(data, rosterStages) {
       layers,
       bgmusic: o.bgmusic || o.music || o.bgm || o.audio || null,
       floory: num(o.floory, 630), boundleft: num(o.boundleft, -302), boundright: num(o.boundright, 302),
+      bgTop: o.bgTop || null, bgBottom: o.bgBottom || null,
     };
   });
 }
@@ -273,8 +285,8 @@ function normalizeFrame(f, sprites) {
     const bt = clamp(Math.round(num(ticks, 1)) || 1, 1, 600);
     return { x: 0, y: 0, w: 1, h: 1, ax: 0, ay: 0, ox, oy, ticks: bt, fh, fv, key, page, blank: true, clsn1: [], clsn2: [] };
   }
-  if (!isFinite(ax) || ax < -w || ax > w * 2) ax = w / 2;
-  if (!isFinite(ay) || ay < 0 || ay > h * 1.3) ay = h * 0.95;
+  if (!isFinite(ax) || ax < -w * 0.35 || ax > w * 1.35) ax = w / 2;
+  if (!isFinite(ay) || ay < -h * 0.2 || ay > h * 1.3) ay = h * 0.95;
   const srcScale = num(f && f.srcScale, 1) || 1;
   const tw = w, th = h;
   if (srcScale !== 1) { w *= srcScale; h *= srcScale; ax *= srcScale; ay *= srcScale; }
@@ -367,7 +379,7 @@ function normalizeChar(raw, entry) {
   };
   return {
     id: entry.id || slugify(raw.id || raw.name) || 'unknown',
-    name: raw.name || entry.name || pretty(entry.id),
+    name: cleanName(raw.displayName || raw.name || entry.name || pretty(entry.id)),
     side: entry.side || (String(raw.side || '').toUpperCase().includes('MARVEL') ? 'MARVEL' : 'DC'),
     boss: !!(entry.boss || raw.boss),
     color: raw.color || entry.color || '#8888cc',
@@ -389,7 +401,7 @@ function normalizeChar(raw, entry) {
         : (sdata.defence != null ? sdata.defence / 100 : raw.defense), 1), 0.4, 2.5),
       speed: clamp(speed, 1.2, 6),
     },
-    sizeScale: (() => { const sz = stats.size || {}; const px = v => { const n = parseFloat(String(v).split(':')[0]); return isFinite(n) && n > 0.3 && n < 2 ? n : 1; }; return { x: px(sz.xscale), y: px(sz.yscale) }; })(),
+    sizeScale: (() => { const sz = stats.size || {}; const px = v => { const parts = String(v).split(':'); const n = parseFloat(parts[parts.length - 1]); return isFinite(n) && n > 0.3 && n < 2 ? n : 1; }; return { x: px(sz.xscale), y: px(sz.yscale) }; })(),
     portraitSmallRect: portraitRect(portraits.portrait || raw.portraitSmall),
     portraitBigRect: portraitRect(portraits.portraitBig || raw.portraitBig),
     portraitSmallFile: (portraits.small && portraits.small.file) ? 'assets/chars/' + portraits.small.file : null,
@@ -492,10 +504,29 @@ function placeholderChar(entry) {
   };
 }
 
+function groundOffsetFor(char) {
+  // Feet audit: median (ay - h) over idle/walk frames. Positive = sprite bottom
+  // sits below the anchor (sunk), negative = hovering. Clamped, applied in sync.
+  const vals = [];
+  for (const k of ['idle', 'walkF', 'walkB']) {
+    const a = char.anims[k];
+    if (a) for (const fr of a.frames) if (!fr.blank) vals.push((fr.ay - fr.h) * (fr.srcScale || 1) / (fr.srcScale || 1));
+  }
+  if (!vals.length) return 0;
+  vals.sort((a, b) => a - b);
+  return clamp(vals[Math.floor(vals.length / 2)], -26, 26);
+}
 function createFighter(entry, char, opts) {
   opts = opts || {};
-  const idle = char.anims.idle && char.anims.idle.frames[0];
-  const scale = idle ? clamp(232 / idle.h, 0.45, 2.6) : 1;
+  const idleFrames = (char.anims.idle ? char.anims.idle.frames.filter(f => !f.blank) : []);
+  const idle = idleFrames[0];
+  const heights = idleFrames.map(f => f.h).sort((a, b) => a - b);
+  const medianH = heights.length ? heights[Math.floor(heights.length / 2)] : (idle ? idle.h : 120);
+  const widths = idleFrames.map(f => f.w).sort((a, b) => a - b);
+  const medianW = widths.length ? widths[Math.floor(widths.length / 2)] : 80;
+  let scale = clamp(232 / medianH, 0.45, 2.9);
+  if (medianW * scale > 330) scale = 330 / medianW;   // cap cape/weapon width
+  if (entry.id === 'venom') scale *= 1.18;
   const sizeScale = char.sizeScale || { x: 1, y: 1 };
   const scaleX = scale * clamp(sizeScale.x / sizeScale.y, 0.7, 1.15);
   const bodyW = idle ? clamp(idle.w * scale * 0.42, 42, 86) : 56;
@@ -509,7 +540,8 @@ function createFighter(entry, char, opts) {
     state: 'idle', stateT: 0, animT: 0, attack: null, attackDef: null, attackElapsed: 0,
     hasHit: false, spawned: false, crouching: false, blocking: false, flashT: 0,
     combo: 0, comboT: 0, juggle: 0, invuln: 0, ghostLife: char.stats.life,
-    scale, scaleX, bodyW, bodyH: 205, cmdBuffer: [], lastDir: 'n',
+    scale, scaleX, bodyW, bodyH: 205, groundOff: groundOffsetFor(char),
+    cmdBuffer: [], lastDir: 'n',
     ai: { think: 0, hold: emptyInput(), actionCd: 0 },
     sprite: null, shadow: null, lastFrameKey: '',
   };
@@ -590,6 +622,7 @@ function attackBox(f) {
 }
 
 function startAttack(f, key, match) {
+  if (match && match.phase && match.phase !== 'fight') return false;  // locked pre-FIGHT / post-KO
   const def = moveDef(f.char, key);
   if (def.cost && f.power < def.cost && !(match && match.training)) { FX.sound('deny'); return false; }
   if (def.cost && !(match && match.training)) f.power -= def.cost;
@@ -603,6 +636,7 @@ function startAttack(f, key, match) {
 }
 
 function applyHit(att, def, move, match, contact) {
+  if (match && match.phase && match.phase !== 'fight') return 'locked';
   const training = match && match.training;
   const awayHeld = def.input && ((def.facing > 0 && def.input.left) || (def.facing < 0 && def.input.right));
   const canBlock = !isAir(def) && !['hitstun', 'knockdown', 'getup', 'ko', 'attack'].includes(def.state)
@@ -629,6 +663,7 @@ function applyHit(att, def, move, match, contact) {
   att.comboT = 90;
   const dmg = Math.max(1, Math.round(move.dmg * att.char.stats.power / def.char.stats.defense
     * damageScale(att.combo) * (att.dmgMul || 1)));
+  if (match) { match.lastDamage = dmg; match.lastCombo = att.combo; }
   if (!training) def.life = Math.max(0, def.life - dmg);
   else def.life = def.maxLife;
   def.flashT = 5; def.animT = 0;
@@ -649,7 +684,7 @@ function applyHit(att, def, move, match, contact) {
   }
   if (def.life <= 0 && !training) { def.state = 'ko'; def.stateT = 9999; def.vy = Math.max(def.vy, 9); def.vx = dir * 7; }
   FX.spark(cx, ch, move.super ? '#ffd94d' : '#fff2b0', move.super ? 42 : 16, move.super ? 6 : 4);
-  FX.floater(cx, ch + 46, String(dmg), move.super ? '#ffd94d' : '#ffffff');
+  FX.floater(cx, ch + 34, String(dmg), move.super ? '#ffd94d' : '#ffffff');
   FX.sound(move.super ? 'bigHit' : 'hit');
   FX.hitstop(move.super ? 8 : move.dmg >= 100 ? 6 : 3);
   FX.shake(move.super ? 10 : move.dmg >= 100 ? 6 : 2.5);
@@ -657,6 +692,7 @@ function applyHit(att, def, move, match, contact) {
 }
 
 function spawnProjectile(f, move, match) {
+  if (match && match.phase && match.phase !== 'fight') return;
   match.projectiles.push({
     x: f.x + f.facing * 52, h: f.h + 138, vx: f.facing * (move.super ? 8.5 : 7),
     owner: f, move, r: move.super ? 46 : 26, life: 150,
@@ -703,6 +739,10 @@ function updateFighter(f, opp, input, match) {
       f.attack = null; f.attackDef = null;
       f.state = isAir(f) ? 'jump' : 'idle'; f.animT = 0;
     }
+  } else if (match && match.phase && match.phase !== 'fight') {
+    // Locked (intro / KO / end): idle or win pose only, no movement or attacks.
+    if (f.state !== 'win' && f.state !== 'intro') f.state = 'idle';
+    f.vx *= 0.8; f.crouching = false;
   } else {
     // Neutral: face opponent, move / crouch / jump / block / attack.
     if (grounded) f.facing = opp.x >= f.x ? 1 : -1;
@@ -763,6 +803,7 @@ function updateFighter(f, opp, input, match) {
 }
 
 function checkAttackHit(att, def, match) {
+  if (match && match.phase && match.phase !== 'fight') return;
   if (att.state !== 'attack' || att.hasHit || !att.attackDef) return;
   const d = att.attackDef;
   if (att.attackElapsed < d.startup || att.attackElapsed >= d.startup + d.active) return;
@@ -785,6 +826,7 @@ function checkAttackHit(att, def, match) {
 }
 
 function updateProjectiles(match) {
+  if (match.phase && match.phase !== 'fight') { match.projectiles.length = 0; return; }
   const ps = match.projectiles;
   for (let i = ps.length - 1; i >= 0; i--) {
     const p = ps[i];
@@ -816,6 +858,7 @@ function updateProjectiles(match) {
 
 /* CPU AI: produces a virtual input each frame. */
 function aiInput(f, opp, match) {
+  if (match && match.phase && match.phase !== 'fight') return emptyInput();
   const diff = DIFFICULTY[f.difficulty] || DIFFICULTY.normal;
   const input = emptyInput();
   const dx = opp.x - f.x, dist = Math.abs(dx), dirTo = dx >= 0 ? 1 : -1;
@@ -871,10 +914,13 @@ function aiInput(f, opp, match) {
 function createMatch(p1, p2, opts) {
   opts = opts || {};
   return {
-    stageHalf: clamp(num(opts.stageHalf, STAGE_HALF), 520, 880),
+    stageHalf: clamp(num(opts.stageHalf, STAGE_HALF), 520, 2200),
+    boundleft: opts.boundleft != null ? opts.boundleft : null,
+    boundright: opts.boundright != null ? opts.boundright : null,
     p: [p1, p2], projectiles: [], frame: 0, hitstop: 0, shake: 0,
     timerFrames: (opts.timer || 99) * FPS, training: !!opts.training,
-    dummyMode: opts.dummyMode || 'stand', phase: 'fight', winner: -1, koReason: '',
+    dummyMode: opts.dummyMode || 'stand', phase: opts.phase || 'fight', winner: -1, koReason: '',
+    lastDamage: 0, lastCombo: 0,
   };
 }
 /* One fixed 1/60 step. inputs: [inputP1, inputP2] (CPU/dummy generated inside). */
@@ -882,7 +928,9 @@ function stepMatch(match, inputs) {
   if (match.hitstop > 0) { match.hitstop--; return; }
   match.frame++;
   const [a, b] = match.p;
+  const locked = match.phase && match.phase !== 'fight';
   const ins = [0, 1].map(i => {
+    if (locked) return emptyInput();
     const f = match.p[i], opp = match.p[1 - i];
     if (f.control === 'cpu') return aiInput(f, opp, match);
     if (f.control === 'dummy') {
@@ -890,6 +938,7 @@ function stepMatch(match, inputs) {
       const inp = emptyInput();
       if (match.dummyMode === 'block') inp[opp.x >= f.x ? 'left' : 'right'] = true;
       if (match.dummyMode === 'crouch') inp.down = true;
+      if (match.dummyMode === 'jump' && f.h <= 0 && f.state === 'idle') inp.up = true;
       return inp;
     }
     return inputs[i] || emptyInput();
@@ -916,7 +965,7 @@ function stepMatch(match, inputs) {
     } else if (--match.timerFrames <= 0) {
       match.phase = 'ko';
       match.winner = a.life === b.life ? -1 : (a.life > b.life ? 0 : 1);
-      match.koReason = 'TIME UP';
+      match.koReason = 'TEMPO';
     }
   }
 }
@@ -1062,7 +1111,7 @@ const AudioSys = {
 /* ---------------- global state + options ---------------- */
 const G = {
   screen: 'boot', mode: 'arcade', roster: [], stages: [], frame: 0,
-  options: { difficulty: 'normal', roundsToWin: 2, musicVol: 0.7, sfxVol: 0.8, touch: false },
+  options: { difficulty: 'normal', roundsToWin: 2, musicVol: 0.7, sfxVol: 0.8, touch: false, screen: 'small' },
   titleIdx: 0, optIdx: 0, paused: false, pauseIdx: 0,
   select: null, versus: null, match: null, matchCtx: null,
   shake: 0, slowmo: 0, announceT: 0, loaded: false,
@@ -1091,6 +1140,7 @@ function wireKeyboard() {
   window.addEventListener('keydown', e => {
     AudioSys.init(); anyInteraction = true;
     if (['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown', 'Space'].includes(e.code)) e.preventDefault();
+    if (e.code === 'KeyF' && !e.repeat) { toggleFullscreen(); return; }
     if (e.code === 'KeyM' && !e.repeat) {
       AudioSys.muted = !AudioSys.muted; AudioSys.applyVolumes();
       flashHint(AudioSys.muted ? 'Audio disattivato (M)' : 'Audio attivo (M)');
@@ -1240,6 +1290,18 @@ async function loadPortrait(entry, big) {
   if (atlasTex && char.anims.idle) return frameTexture(atlasTex, char.anims.idle.frames[0]);
   return atlasTex;
 }
+const POSE_IDLE_IDS = new Set(['batman', 'flash', 'spiderman', 'martianmanhunter']);
+async function loadPose(entry) {
+  // Returns {tex, w, h} logical size for contain-scaling.
+  if (POSE_IDLE_IDS.has(entry.id)) {
+    const { char, atlasTexs } = await loadChar(entry);
+    const fr = char.anims.idle && char.anims.idle.frames.find(f => !f.blank);
+    const pageTex = atlasTexs && atlasTexs[fr ? fr.page || 0 : 0];
+    if (fr && pageTex) return { tex: frameTexture(pageTex, fr), w: fr.w, h: fr.h };
+  }
+  const tex = await loadPortrait(entry, true);
+  return tex ? { tex, w: tex.width, h: tex.height } : null;
+}
 const frameTexCache = new Map();
 function frameTexture(atlasTex, rect) {
   const rw = rect.tw != null ? rect.tw : rect.w, rh = rect.th != null ? rect.th : rect.h;
@@ -1268,6 +1330,20 @@ function txt(str, size, color, align) {
   t.resolution = Math.min(window.devicePixelRatio || 1, 2);
   t.anchor.set(align === 'left' ? 0 : align === 'right' ? 1 : 0.5, 0.5);
   return t;
+}
+function fitText(t, maxW, baseSize) {
+  t.style.fontSize = baseSize;
+  t.style.wordWrapWidth = maxW;
+  const w = t.width;
+  if (w > maxW) t.style.fontSize = Math.max(13, Math.floor(baseSize * maxW / w));
+  return t;
+}
+function containSprite(spr, tex, maxW, maxH, flip) {
+  spr.texture = tex;
+  const sc = Math.min(maxW / tex.width, maxH / tex.height);
+  spr.scale.set((flip || 1) * sc, sc);
+  spr.visible = true;
+  return sc;
 }
 function gradientSprite(top, bottom, w, h) {
   const c = document.createElement('canvas'); c.width = 4; c.height = 256;
@@ -1333,14 +1409,14 @@ function spawnFloater(x, hgt, str, color) {
   let fl = floaters.find(q => !q.active);
   if (!fl) {
     if (floaters.length >= 24) return;
-    const t = txt('', 26, '#fff'); t.visible = false; worldC.addChild(t);
+    const t = txt('', 18, '#fff'); t.visible = false; worldC.addChild(t);
     fl = { text: t, active: false, life: 0 };
     floaters.push(fl);
   }
   fl.active = true; fl.life = 42;
   fl.text.text = str; fl.text.style.fill = color || '#fff';
   fl.text.position.set(x, -hgt); fl.text.alpha = 1; fl.text.visible = true;
-  fl.text.scale.set(1.25);
+  fl.text.scale.set(1.1);
 }
 function updateFloaters() {
   for (const fl of floaters) {
@@ -1357,12 +1433,12 @@ function flashHint(str) { if (hintTxt) { hintTxt.text = str; hintT = 200; } }
 /* ---------------- screens ---------------- */
 const MENU = [
   { mode: 'arcade', label: 'ARCADE' },
-  { mode: 'versusCpu', label: 'VERSUS CPU' },
-  { mode: 'versus2p', label: 'VERSUS 2P' },
-  { mode: 'team', label: 'TEAM 3 vs 3' },
-  { mode: 'training', label: 'TRAINING' },
-  { mode: 'watch', label: 'WATCH (CPU vs CPU)' },
-  { mode: 'options', label: 'OPTIONS' },
+  { mode: 'versusCpu', label: 'SFIDA CPU' },
+  { mode: 'versus2p', label: 'SFIDA 2 GIOCATORI' },
+  { mode: 'team', label: 'SQUADRA 3 vs 3' },
+  { mode: 'training', label: 'ALLENAMENTO' },
+  { mode: 'watch', label: 'GUARDA (CPU vs CPU)' },
+  { mode: 'options', label: 'OPZIONI' },
 ];
 const titleItems = [];
 function buildTitle() {
@@ -1395,10 +1471,10 @@ function buildTitle() {
     t.on('pointertap', () => { AudioSys.init(); G.titleIdx = i; confirmTitle(); });
     titleC.addChild(t); titleItems.push(t);
   });
-  const foot = txt('Frecce + Enter · Esc indietro · M audio', 16, '#9aa3c7');
-  foot.position.set(W / 2, H - 24);
+  const foot = txt('Frecce + Enter - Esc indietro - M audio - F schermo intero', 15, '#9aa3c7');
+  foot.position.set(W / 2, H - 22);
   titleC.addChild(foot);
-  loadingTxt = txt('Caricamento roster…', 18, '#ffd94d');
+  loadingTxt = txt('Caricamento personaggi...', 18, '#ffd94d');
   loadingTxt.position.set(W / 2, 322);
   titleC.addChild(loadingTxt);
   app.stage.addChild(titleC);
@@ -1408,7 +1484,7 @@ function refreshTitle() {
     const on = i === G.titleIdx;
     t.style.fill = on ? '#ffd94d' : '#dfe6ff';
     t.scale.set(on ? 1.14 : 1);
-    t.text = (on ? '▶ ' : '') + MENU[i].label;
+    t.text = (on ? '> ' : '') + MENU[i].label;
   });
   if (loadingTxt) loadingTxt.visible = !G.loaded;
 }
@@ -1433,17 +1509,30 @@ function optionDefs() {
     { label: 'Volume effetti', value: Math.round(o.sfxVol * 100) + '%', change: d => { o.sfxVol = clamp(Math.round((o.sfxVol + d * 0.1) * 10) / 10, 0, 1); } },
     { label: 'Pulsanti touch', value: o.touch ? 'Sempre visibili' : 'Solo touch', change: () => {
         o.touch = !o.touch; document.body.classList.toggle('touch-on', o.touch); } },
+    { label: 'Dimensione schermo', value: o.screen === 'large' ? 'Grande' : 'Piccola (4:3)', change: () => {
+        o.screen = o.screen === 'large' ? 'small' : 'large'; applyScreenSize(); } },
+    { label: 'Schermo intero', value: 'Enter', change: () => toggleFullscreen() },
     { label: 'Indietro', value: '', change: () => showScreen('title') },
   ];
+}
+function applyScreenSize() {
+  document.body.classList.toggle('screen-large', G.options.screen === 'large');
+}
+function toggleFullscreen() {
+  const el = document.getElementById('wrap');
+  try {
+    if (document.fullscreenElement) document.exitFullscreen();
+    else if (el && el.requestFullscreen) el.requestFullscreen();
+  } catch (e) { /* unsupported */ }
 }
 function buildOptions() {
   optionsC = new PIXI.Container();
   optionsC.addChild(gradientSprite('#161636', '#070714'));
-  const head = txt('OPTIONS', 46, '#ffd94d');
-  head.position.set(W / 2, 110); optionsC.addChild(head);
-  for (let i = 0; i < 6; i++) {
-    const t = txt('', 27, '#dfe6ff');
-    t.position.set(W / 2, 215 + i * 62);
+  const head = txt('OPZIONI', 44, '#ffd94d');
+  head.position.set(W / 2, 84); optionsC.addChild(head);
+  for (let i = 0; i < 8; i++) {
+    const t = txt('', 25, '#dfe6ff');
+    t.position.set(W / 2, 158 + i * 58);
     t.interactive = true; t.cursor = 'pointer';
     t.on('pointertap', e => {
       AudioSys.init(); G.optIdx = i;
@@ -1452,8 +1541,8 @@ function buildOptions() {
     });
     optionsC.addChild(t); optionRows.push(t);
   }
-  const foot = txt('◀ ▶ modifica · Enter conferma · Esc indietro', 16, '#9aa3c7');
-  foot.position.set(W / 2, H - 40); optionsC.addChild(foot);
+  const foot = txt('Frecce sinistra/destra: modifica - Enter: conferma - Esc: indietro', 15, '#9aa3c7');
+  foot.position.set(W / 2, H - 30); optionsC.addChild(foot);
   optionsC.visible = false;
   app.stage.addChild(optionsC);
 }
@@ -1463,23 +1552,26 @@ function refreshOptions() {
     const on = i === G.optIdx;
     t.style.fill = on ? '#ffd94d' : '#dfe6ff';
     t.scale.set(on ? 1.1 : 1);
-    t.text = (on ? '▶ ' : '') + defs[i].label + (defs[i].value ? '   ◀ ' + defs[i].value + ' ▶' : '');
+    t.text = (on ? '> ' : '') + defs[i].label + (defs[i].value ? '   < ' + defs[i].value + ' >' : '');
+    fitText(t, 820, 25);
   });
 }
 function updateOptions(input) {
   const p = input.pressed;
   if (p.pause) { AudioSys.sfx('back'); showScreen('title'); return; }
-  if (input.pressed.up) { G.optIdx = (G.optIdx + 5) % 6; AudioSys.sfx('move'); }
-  if (input.pressed.down) { G.optIdx = (G.optIdx + 1) % 6; AudioSys.sfx('move'); }
+  const nOpt = optionDefs().length;
+  if (input.pressed.up) { G.optIdx = (G.optIdx + nOpt - 1) % nOpt; AudioSys.sfx('move'); }
+  if (input.pressed.down) { G.optIdx = (G.optIdx + 1) % nOpt; AudioSys.sfx('move'); }
   const defs = optionDefs();
   if (input.pressed.left) { defs[G.optIdx].change(-1); AudioSys.sfx('move'); }
   if (input.pressed.right || p.start || p.lp) { defs[G.optIdx].change(1); AudioSys.sfx('move'); }
   saveOptions(); AudioSys.applyVolumes(); refreshOptions();
+  if (defs[G.optIdx].label.startsWith('Volume')) AudioSys.sfx('select');
 }
 
 /* ---- select screen: 3 rows x 14 cols, DC left block (7x3), Marvel right (7x3) ---- */
 const SEL = { cols: 14, rows: 3, cellW: 54, cellH: 72, gap: 4, x0: 64, y0: 196, midGap: 24 };
-let selCells = [], selCursorG, selHeadTxt, selNameTxt, selStageTxt, selSideTxt;
+let selCells = [], selCursorG, selHeadTxt, selNameTxt, selStageTxt, selSideTxt, selStageSpr, selStageToken = 0;
 let selBigL, selBigR, selNameL, selNameR;
 function gridEntries() {
   const grid = new Array(42).fill(null);
@@ -1528,7 +1620,7 @@ function buildSelect() {
     const { x, y } = cellPos(i);
     const cell = new PIXI.Container(); cell.position.set(x, y);
     const bg = new PIXI.Graphics();
-    bg.beginFill(0x1a1a33); bg.lineStyle(2, 0x3d3d68);
+    bg.beginFill(0x2a2a4d); bg.lineStyle(2, 0x4d4d80);
     bg.drawRoundedRect(0, 0, SEL.cellW, SEL.cellH, 6); bg.endFill();
     cell.addChild(bg);
     const spr = new PIXI.Sprite(PIXI.Texture.EMPTY);
@@ -1546,12 +1638,15 @@ function buildSelect() {
   selCursorG = new PIXI.Graphics();
   selectC.addChild(selCursorG);
   selNameTxt = txt('', 30, '#ffffff');
-  selNameTxt.position.set(W / 2, 492); selectC.addChild(selNameTxt);
-  selStageTxt = txt('', 20, '#ffd94d');
-  selStageTxt.position.set(W / 2, 540); selectC.addChild(selStageTxt);
-  selSideTxt = txt('', 17, '#9aa3c7');
-  selSideTxt.position.set(W / 2, 580); selectC.addChild(selSideTxt);
-  const foot = txt('Frecce muovi · Enter scegli · Q/E cambia stage · Esc indietro', 15, '#9aa3c7');
+  selNameTxt.position.set(W / 2, 478); selectC.addChild(selNameTxt);
+  selStageTxt = txt('', 19, '#ffd94d');
+  selStageTxt.position.set(W / 2, 516); selectC.addChild(selStageTxt);
+  selSideTxt = txt('', 16, '#9aa3c7');
+  selSideTxt.position.set(W / 2, 618); selectC.addChild(selSideTxt);
+  selStageSpr = new PIXI.Sprite(PIXI.Texture.EMPTY);
+  selStageSpr.anchor.set(0.5); selStageSpr.position.set(W / 2, 586); selStageSpr.visible = false;
+  selectC.addChild(selStageSpr);
+  const foot = txt('Frecce: muovi - Enter: scegli - Q/E: scenario - W: casuale - Esc: indietro', 14, '#9aa3c7');
   foot.position.set(W / 2, H - 22); selectC.addChild(foot);
   selectC.visible = false;
   app.stage.addChild(selectC);
@@ -1581,7 +1676,7 @@ function queuePortraits() {
   const work = async () => {
     if (portraitWorkers >= 3) return;
     portraitWorkers++;
-    while (portraitQueue.length && G.screen === 'select') {
+    while (portraitQueue.length) {
       const i = portraitQueue.shift();
       const c = selCells[i];
       if (!c.entry || c.portraitQueued) continue;
@@ -1589,7 +1684,7 @@ function queuePortraits() {
       const tex = await loadPortrait(c.entry, false);
       if (tex && c.entry) {
         c.spr.texture = tex;
-        const s = Math.min((SEL.cellW - 4) / tex.width, (SEL.cellH - 4) / tex.height);
+        const s = Math.min((SEL.cellW - 6) / tex.width, (SEL.cellH - 6) / tex.height);
         c.spr.scale.set(s);
         // Crop overflow via a mask the size of the cell.
         if (!c.maskG) {
@@ -1609,13 +1704,23 @@ function refreshSelect() {
   if (!sel) return;
   selHeadTxt.text = sel.headline;
   const entry = sel.grid[sel.cursor];
-  selNameTxt.text = entry ? entry.name.toUpperCase() + (entry.boss ? '  ★ BOSS' : '') : '—';
+  selNameTxt.text = entry ? entry.name.toUpperCase() + (entry.boss ? '  [BOSS]' : '') : '—';
   selNameTxt.style.fill = entry && entry.side === 'DC' ? '#6db3ff' : '#ff7a6d';
   const stage = G.stages[sel.stageIdx];
-  selStageTxt.text = 'Stage: ◀ ' + (stage ? stage.name : 'Random') + ' ▶   (Q/E)';
+  selStageTxt.text = 'Scenario: < ' + (stage ? stage.name : 'Casuale') + ' >   (Q/E)';
+  fitText(selStageTxt, 560, 19);
+  fitText(selNameTxt, 560, 30);
   selSideTxt.text = sel.picks.length
-    ? 'Scelti: ' + sel.picks.map(p => p.entry.name).join('  ·  ')
+    ? 'Scelti: ' + sel.picks.map(p => p.entry.name).join('  -  ')
     : (sel.need > 1 ? 'Scegli ' + sel.need + ' personaggi' : '');
+  fitText(selSideTxt, 560, 16);
+  if (stage) {
+    const token = ++selStageToken;
+    loadTexture(resolveAsset('assets/stages/' + stage.id + '.webp')).then(tex => {
+      if (!tex || token !== selStageToken || !selStageSpr) return;
+      containSprite(selStageSpr, tex, 190, 56, 1);
+    });
+  }
   selCursorG.clear();
   const { x, y } = cellPos(sel.cursor);
   const col = sel.pickSide === 0 ? 0xffd94d : 0xff5a4d;
@@ -1631,13 +1736,13 @@ let selBigToken = [0, 0];
 function updateSelBig(sprite, nameTxt, entry) {
   const side = sprite === selBigL ? 0 : 1;
   if (!entry) { sprite.visible = false; nameTxt.text = ''; return; }
-  nameTxt.text = entry.name;
+  nameTxt.text = entry.name; fitText(nameTxt, 210, 24);
   const token = ++selBigToken[side];
-  loadPortrait(entry, true).then(tex => {
-    if (!tex || selBigToken[side] !== token) return;
-    sprite.texture = tex;
-    const s = Math.min(190 / tex.width, 205 / tex.height);
-    sprite.scale.set(side === 1 ? -s : s, s);
+  loadPose(entry).then(pose => {
+    if (!pose || selBigToken[side] !== token) return;
+    sprite.texture = pose.tex;
+    const sc = Math.min(190 / pose.w, 205 / pose.h);
+    sprite.scale.set((side === 1 ? -1 : 1) * sc * (pose.tex.width / pose.w), sc * (pose.tex.height / pose.h));
     sprite.visible = true;
   });
 }
@@ -1654,12 +1759,12 @@ function buildVersus() {
   rightGlow.anchor.set(0.5); rightGlow.position.set(W - 240, 330); rightGlow.scale.set(7, 7);
   rightGlow.tint = 0xe03a3a; rightGlow.alpha = 0.35;
   versusC.addChild(leftGlow, rightGlow);
-  vsSprL = new PIXI.Sprite(PIXI.Texture.EMPTY); vsSprL.anchor.set(0.5, 1); vsSprL.position.set(240, 600);
-  vsSprR = new PIXI.Sprite(PIXI.Texture.EMPTY); vsSprR.anchor.set(0.5, 1); vsSprR.position.set(W - 240, 600);
+  vsSprL = new PIXI.Sprite(PIXI.Texture.EMPTY); vsSprL.anchor.set(0.5, 1); vsSprL.position.set(240, 596);
+  vsSprR = new PIXI.Sprite(PIXI.Texture.EMPTY); vsSprR.anchor.set(0.5, 1); vsSprR.position.set(W - 240, 596);
   versusC.addChild(vsSprL, vsSprR);
   const vs = txt('VS', 92, '#ffd94d'); vs.position.set(W / 2, 330); versusC.addChild(vs);
-  vsNameL = txt('', 36, '#6db3ff'); vsNameL.position.set(240, 648);
-  vsNameR = txt('', 36, '#ff7a6d'); vsNameR.position.set(W - 240, 648);
+  vsNameL = txt('', 32, '#6db3ff'); vsNameL.position.set(240, 652);
+  vsNameR = txt('', 32, '#ff7a6d'); vsNameR.position.set(W - 240, 652);
   vsModeTxt = txt('', 24, '#dfe6ff'); vsModeTxt.position.set(W / 2, 66);
   vsStageTxt = txt('', 20, '#9aa3c7'); vsStageTxt.position.set(W / 2, 104);
   versusC.addChild(vsNameL, vsNameR, vsModeTxt, vsStageTxt);
@@ -1667,19 +1772,23 @@ function buildVersus() {
   app.stage.addChild(versusC);
 }
 function refreshVersus(ctx) {
-  vsNameL.text = ctx.teams[0].map(e => e.name).join(' · ');
-  vsNameR.text = ctx.teams[1].map(e => e.name).join(' · ');
+  vsNameL.text = ctx.teams[0].map(e => e.name).join('\n');
+  vsNameR.text = ctx.teams[1].map(e => e.name).join('\n');
+  fitText(vsNameL, 400, ctx.teams[0].length > 1 ? 24 : 34);
+  fitText(vsNameR, 400, ctx.teams[1].length > 1 ? 24 : 34);
+  vsNameL.position.y = ctx.teams[0].length > 1 ? 640 : 652;
+  vsNameR.position.y = ctx.teams[1].length > 1 ? 640 : 652;
   vsModeTxt.text = ctx.headline || '';
   vsStageTxt.text = ctx.stage ? ctx.stage.name : '';
   [[vsSprL, ctx.teams[0][ctx.teamIdx ? ctx.teamIdx[0] : 0], 1],
    [vsSprR, ctx.teams[1][ctx.teamIdx ? ctx.teamIdx[1] : 0], -1]].forEach(([spr, entry, flip]) => {
     spr.visible = false;
     if (!entry) return;
-    loadPortrait(entry, true).then(tex => {
-      if (!tex) return;
-      spr.texture = tex;
-      const s = Math.min(330 / tex.width, 430 / tex.height);
-      spr.scale.set(flip * s, s);
+    loadPose(entry).then(pose => {
+      if (!pose) return;
+      spr.texture = pose.tex;
+      const sc = Math.min(330 / pose.w, 420 / pose.h);
+      spr.scale.set(flip * sc * (pose.tex.width / pose.w), sc * (pose.tex.height / pose.h));
       spr.visible = true;
     });
   });
@@ -1696,9 +1805,9 @@ function buildHud() {
   hudNameL = txt('', 21, '#fff', 'left'); hudNameL.position.set(84, 30);
   hudNameR = txt('', 21, '#fff', 'right'); hudNameR.position.set(W - 84, 30);
   hudTimer = txt('99', 44, '#ffd94d'); hudTimer.position.set(W / 2, 42);
-  hudComboL = txt('', 34, '#ffd94d', 'left'); hudComboL.position.set(36, 150);
-  hudComboR = txt('', 34, '#ffd94d', 'right'); hudComboR.position.set(W - 36, 150);
-  hudModeTxt = txt('', 15, '#cdd6ff'); hudModeTxt.position.set(W / 2, H - 18);
+  hudComboL = txt('', 30, '#ffd94d', 'left'); hudComboL.position.set(30, 150);
+  hudComboR = txt('', 30, '#ffd94d', 'right'); hudComboR.position.set(W - 30, 150);
+  hudModeTxt = txt('', 14, '#cdd6ff'); hudModeTxt.position.set(W / 2, H - 22);
   hudC.addChild(hudNameL, hudNameR, hudTimer, hudComboL, hudComboR, hudModeTxt);
   announceTxt = txt('', 76, '#ffd94d');
   announceTxt.position.set(W / 2, 300); announceTxt.visible = false;
@@ -1714,9 +1823,7 @@ function setHudPortraits(ctx) {
     if (!entry) return;
     loadPortrait(entry, false).then(tex => {
       if (!tex) return;
-      spr.texture = tex;
-      const s = Math.min(56 / tex.width, 56 / tex.height);
-      spr.scale.set(s); spr.visible = true;
+      containSprite(spr, tex, 56, 56, 1);
     });
   });
 }
@@ -1741,11 +1848,16 @@ function refreshHud() {
   const [a, b] = m.p;
   hudNameL.text = a.name.toUpperCase() + (ctx.teams[0].length > 1 ? '  (' + (ctx.teamIdx[0] + 1) + '/' + ctx.teams[0].length + ')' : '');
   hudNameR.text = b.name.toUpperCase() + (ctx.teams[1].length > 1 ? '  (' + (ctx.teamIdx[1] + 1) + '/' + ctx.teams[1].length + ')' : '');
-  hudTimer.text = ctx.training ? '∞' : String(Math.max(0, Math.ceil(m.timerFrames / FPS)));
+  hudTimer.text = ctx.training ? '--' : String(Math.max(0, Math.ceil(m.timerFrames / FPS)));
   hudTimer.style.fill = !ctx.training && m.timerFrames < 10 * FPS ? '#ff5a4d' : '#ffd94d';
-  hudComboL.text = a.combo >= 2 && a.comboT > 0 ? a.combo + ' HITS!' : '';
-  hudComboR.text = b.combo >= 2 && b.comboT > 0 ? b.combo + ' HITS!' : '';
-  hudModeTxt.text = ctx.hudHint || '';
+  hudComboL.text = a.combo >= 2 && a.comboT > 0 ? a.combo + ' COLPI!' : '';
+  hudComboR.text = b.combo >= 2 && b.comboT > 0 ? b.combo + ' COLPI!' : '';
+  fitText(hudNameL, 330, 21); fitText(hudNameR, 330, 21);
+  hudModeTxt.text = ctx.training
+    ? 'Allenamento - dummy: ' + ({ stand: 'fermo', block: 'parata', crouch: 'accovacciato', jump: 'salta', cpu: 'CPU' }[m.dummyMode] || m.dummyMode)
+      + ' (T cambia) - ultimo danno: ' + (m.lastDamage || 0) + ' - Enter reset - Esc pausa'
+    : (ctx.hudHint || '');
+  fitText(hudModeTxt, 900, 14);
   const g = hudG;
   g.clear();
   // Life bars (with white/red ghost damage), angled toward the timer.
@@ -1760,12 +1872,12 @@ function refreshHud() {
     g.beginFill(i < b.wins ? 0xffd94d : 0x2a2a44);
     g.drawCircle(W - 96 - i * 22, 84, 7); g.endFill();
   }
-  // Power bars.
-  drawBar(g, 44, H - 52, 318, 16, a.power / 100, 0, false, a.power >= 50 ? 0xffd94d : 0x3a9bff, 0);
-  drawBar(g, W - 44 - 318, H - 52, 318, 16, b.power / 100, 0, true, b.power >= 50 ? 0xffd94d : 0xff5a4d, 0);
+  // Power bars (safe margin above the hint line, never clipped).
+  drawBar(g, 56, H - 68, 300, 16, a.power / 100, 0, false, a.power >= 50 ? 0xffd94d : 0x3a9bff, 0);
+  drawBar(g, W - 56 - 300, H - 68, 300, 16, b.power / 100, 0, true, b.power >= 50 ? 0xffd94d : 0xff5a4d, 0);
   g.lineStyle(2, 0x0a0a18, 0.8);
-  g.moveTo(44 + 159, H - 52); g.lineTo(44 + 159 - 8, H - 36);
-  g.moveTo(W - 44 - 159, H - 52); g.lineTo(W - 44 - 159 + 8, H - 36);
+  g.moveTo(56 + 150, H - 68); g.lineTo(56 + 150 - 8, H - 52);
+  g.moveTo(W - 56 - 150, H - 68); g.lineTo(W - 56 - 150 + 8, H - 52);
 }
 
 /* ---- pause overlay ---- */
@@ -1802,6 +1914,19 @@ async function buildStage(stage) {
   fgC.removeChildren();
   stageSprites = [];
   bgC.addChild(gradientSprite('#23234d', '#0a0a1c'));
+  // Blurred composite backdrop fills any layer gaps/voids with stage colours.
+  if (stage && stage.id) {
+    loadTexture(resolveAsset('assets/stages/' + stage.id + '.webp')).then(tex => {
+      if (!tex || currentStage !== stage) return;
+      const back = coverSprite(tex, W * 1.45, H * 1.15);
+      back.position.set(W / 2, H / 2);
+      back.alpha = 1;
+      try { back.filters = [new PIXI.BlurFilter(18)]; } catch (e) { /* no filter */ }
+      bgC.addChildAt(back, Math.min(1, bgC.children.length));
+      stageSprites.push({ layer: { factor: 0.12, factorY: 0.08, y: 26, velocity: [0, 0] },
+        copies: [{ spr: back, offX: 0, offY: 0 }], cover: true, drift: 0 });
+    });
+  }
   const layers = stage && stage.layers && stage.layers.length
     ? stage.layers
     : (stage && stage.image ? [{ image: stage.image, factor: 0.32, factorY: 0.2, hasXY: false, y: 0, scale: 1, scaleY: 1, tile: [0, 0], tileSpacing: [0, 0], trans: 'none', velocity: [0, 0], layerno: 0, alpha: 1 }] : []);
@@ -1810,7 +1935,8 @@ async function buildStage(stage) {
   layers.forEach((layer, i) => {
     const tex = loaded[i];
     if (!tex || layer.initiallyVisible === false) return; // bgctrl phases not simulated
-    tex.baseTexture.scaleMode = PIXI.SCALE_MODES.LINEAR; tex.baseTexture.mipmap = PIXI.MIPMAP_MODES.ON;
+    if (stage && stage.id === 'shield-helicarrier' && layer.name === 'pos') return; // green mask layer
+    tex.baseTexture.scaleMode = PIXI.SCALE_MODES.NEAREST;
     const parent = layer.layerno >= 1 ? fgC : bgC;
     const copies = [];
     if (layer.hasXY) {
@@ -1822,10 +1948,16 @@ async function buildStage(stage) {
         const spr = new PIXI.Sprite(tex);
         spr.scale.set(layer.scale, layer.scaleY);
         spr.alpha = layer.alpha;
-        if (layer.trans === 'add') spr.blendMode = PIXI.BLEND_MODES.ADD;
-        else if (layer.trans === 'add1') { spr.blendMode = PIXI.BLEND_MODES.ADD; spr.alpha = Math.min(spr.alpha, 0.5); }
-        // addalpha = src*a + dst*b in MUGEN: approximated as normal blend (ADD clipped floors to white)
-        else if (layer.trans === 'sub') spr.blendMode = PIXI.BLEND_MODES.MULTIPLY;
+        if (layer.trans === 'add' || layer.trans === 'add1') {
+          spr.blendMode = PIXI.BLEND_MODES.ADD;
+          if (layer.trans === 'add1') spr.alpha = Math.min(spr.alpha, 0.5);
+        } else if (layer.trans === 'addalpha' && layer.alphaDst != null && layer.alphaDst >= 0.95) {
+          // MUGEN addalpha a,b = src*a/256 + dst*b/256. Pixi ADD only matches
+          // when b=256 (alpha=a/256); b<256 (Exports/Metropolis clouds) must
+          // stay normal or bright layers saturate to a white void.
+          spr.blendMode = PIXI.BLEND_MODES.ADD;
+          spr.alpha = layer.alphaSrc != null ? layer.alphaSrc : spr.alpha;
+        } else if (layer.trans === 'sub') spr.blendMode = PIXI.BLEND_MODES.MULTIPLY;
         parent.addChild(spr);
         copies.push({ spr, offX: (tx - Math.floor(nx / 2)) * stepX,
                       offY: (ty - (ny > 1 ? 1 : 0)) * stepY });
@@ -1858,7 +1990,9 @@ function updateStageParallax(camX, camY, zoom) {
   const dt = (typeof app !== 'undefined' && app && app.ticker) ? Math.min(app.ticker.deltaTime, 3) : 1;
   for (const item of stageSprites) {
     const { layer, copies } = item;
-    item.drift += (layer.velocity ? layer.velocity[0] : 0) * 3 * dt;
+    // Cap drift: some stages declare velocity 9-18 (clouds flew off, white void).
+    item.drift += clamp(layer.velocity ? layer.velocity[0] : 0, -1.4, 1.4) * dt;
+    item.driftY = (item.driftY || 0) + clamp(layer.velocity ? layer.velocity[1] : 0, -1, 1) * dt;
     if (item.stepX > 0 && layer.tile && layer.tile[0]) item.drift = ((item.drift % item.stepX) + item.stepX) % item.stepX;
     for (const { spr, offX, offY } of copies) {
       if (item.cover) {
@@ -1867,7 +2001,7 @@ function updateStageParallax(camX, camY, zoom) {
       } else {
         // 1280-wide stage space, centre-cropped to our 960 screen: x - 160.
         spr.position.x = layer.x - 160 - camStage * layer.factor + offX + item.drift;
-        spr.position.y = layer.y + camY * (layer.factorY || 0) + offY;
+        spr.position.y = layer.y + camY * (layer.factorY || 0) + offY + (item.driftY || 0);
       }
     }
   }
@@ -1878,7 +2012,8 @@ const projSprites = new Map();
 function ensureFighterSprites(f) {
   if (f.sprite) return;
   f.shadow = new PIXI.Graphics();
-  f.shadow.beginFill(0x000000, 0.42); f.shadow.drawEllipse(0, 0, 52, 13); f.shadow.endFill();
+  f.shadow.beginFill(0x000000, 0.55); f.shadow.drawEllipse(0, 0, 58, 14); f.shadow.endFill();
+  f.shadow.beginFill(0x000000, 0.35); f.shadow.drawEllipse(0, 0, 38, 9); f.shadow.endFill();
   shadowC.addChild(f.shadow);
   f.sprite = new PIXI.Sprite(PIXI.Texture.EMPTY);
   fighterC.sortableChildren = true;
@@ -1900,7 +2035,9 @@ function syncFighter(f) {
     const fsx = fr.fscale ? num(fr.fscale[0], 1) : 1, fsy = fr.fscale ? num(fr.fscale[1], 1) : 1;
     const ss = fr.srcScale || 1;
     f.sprite.scale.set(flip * (f.scaleX || f.scale) * fsx * ss, (fr.fv ? -1 : 1) * f.scale * fsy * ss);
-    f.sprite.position.set(f.x + f.facing * fr.ox * f.scale, -f.h + fr.oy * f.scale);
+    const groundedPose = f.h <= 0 && ['idle', 'walkF', 'walkB', 'crouch', 'block', 'intro', 'win'].includes(f.state);
+    f.sprite.position.set(f.x + f.facing * fr.ox * f.scale,
+      -f.h + fr.oy * f.scale + (groundedPose ? (f.groundOff || 0) * f.scale : 0));
     f.sprite.blendMode = fr.blend ? PIXI.BLEND_MODES.ADD : PIXI.BLEND_MODES.NORMAL;
   } else if (fr && fr.blank) {
     f.sprite.visible = false;
@@ -1911,7 +2048,7 @@ function syncFighter(f) {
   f.shadow.position.set(f.x, 4);
   const shScale = clamp(1 - f.h / 520, 0.35, 1);
   f.shadow.scale.set(shScale, shScale);
-  f.shadow.alpha = 0.42 * shScale + 0.12;
+  f.shadow.alpha = 0.55 * shScale + 0.2;
 }
 function syncProjectiles(match) {
   const seen = new Set();
@@ -1986,11 +2123,11 @@ function updateSelectHeadline() {
   const sel = G.select, n = sel.picks.length + 1;
   const who = G.mode === 'versus2p' && sel.picks.length === 1 ? 'P2' : 'P1';
   sel.headline =
-    G.mode === 'team' ? 'TEAM — SCEGLI 3 EROI (' + n + '/3)' :
-    G.mode === 'watch' ? 'WATCH — SCEGLI I 2 CPU (' + n + '/2)' :
+    G.mode === 'team' ? 'SQUADRA - SCEGLI 3 EROI (' + n + '/3)' :
+    G.mode === 'watch' ? 'GUARDA - SCEGLI I 2 CPU (' + n + '/2)' :
     G.mode === 'versus2p' ? who + ' SCEGLI IL TUO EROE' :
-    G.mode === 'training' ? 'TRAINING — SCEGLI IL TUO EROE' :
-    G.mode === 'arcade' ? 'ARCADE — SCEGLI IL TUO EROE' : 'SCEGLI IL TUO EROE';
+    G.mode === 'training' ? 'ALLENAMENTO - SCEGLI IL TUO EROE' :
+    G.mode === 'arcade' ? 'ARCADE - SCEGLI IL TUO EROE' : 'SCEGLI IL TUO EROE';
 }
 function selectTap(idx) {
   if (G.screen !== 'select' || !G.select) return;
@@ -2041,24 +2178,24 @@ function finalizeSelect() {
     if (bosses.length) ladder.push(bosses[Math.floor(Math.random() * bosses.length)]);
     ctx.arcade = { ladder, idx: 0 };
     ctx.teams[1] = [ladder[0]];
-    ctx.headline = 'ARCADE — STAGE 1/' + ladder.length;
+    ctx.headline = 'ARCADE - LIVELLO 1/' + ladder.length;
   } else if (G.mode === 'versus2p') {
     ctx.teams = [[picks[0]], [picks[1]]]; ctx.controls = ['human', 'human'];
-    ctx.headline = 'VERSUS 2P';
+    ctx.headline = 'SFIDA 2 GIOCATORI';
   } else if (G.mode === 'team') {
     const cpuTeam = shuffled(G.roster.filter(c => !picks.includes(c))).slice(0, 3);
     ctx.teams = [picks.slice(0, 3), cpuTeam.length ? cpuTeam : [randomEntry()]];
-    ctx.roundsToWin = 1; ctx.headline = 'TEAM 3 vs 3';
+    ctx.roundsToWin = 1; ctx.headline = 'SQUADRA 3 vs 3';
   } else if (G.mode === 'training') {
     ctx.controls = ['human', 'dummy']; ctx.training = true; ctx.roundsToWin = 1;
-    ctx.headline = 'TRAINING';
-    ctx.hudHint = 'Training: vita e power infiniti · T cambia dummy (fermo/parata/CPU) · Enter reset · Esc pausa';
+    ctx.headline = 'ALLENAMENTO';
+    ctx.hudHint = '';
   } else if (G.mode === 'watch') {
     ctx.teams = [[picks[0]], [picks[1]]]; ctx.controls = ['cpu', 'cpu'];
-    ctx.headline = 'WATCH — CPU vs CPU';
-    ctx.hudHint = 'Watch: Esc pausa';
+    ctx.headline = 'GUARDA - CPU vs CPU';
+    ctx.hudHint = 'Esc: pausa';
   } else {
-    ctx.headline = 'VERSUS CPU';
+    ctx.headline = 'SFIDA CPU';
   }
   startVersus(ctx);
 }
@@ -2101,7 +2238,7 @@ async function startRound() {
   const ctx = G.matchCtx;
   const token = ++flowToken;
   showScreen('match');
-  showAnnounce('CARICAMENTO…', 40);
+  showAnnounce('CARICAMENTO...', 40);
   const [l, r] = await Promise.all([
     loadChar(ctx.teams[0][ctx.teamIdx[0]]),
     loadChar(ctx.teams[1][ctx.teamIdx[1]]),
@@ -2123,14 +2260,15 @@ async function startRound() {
   };
   const p1 = mk(0, l, -215, 1), p2 = mk(1, r, 215, -1);
   G.match = createMatch(p1, p2, { training: ctx.training, timer: 99,
-    stageHalf: ctx.stage ? Math.max(Math.abs(ctx.stage.boundleft || 300), Math.abs(ctx.stage.boundright || 300)) * 2.6 : STAGE_HALF });
+    stageHalf: ctx.stage ? Math.max(Math.abs(ctx.stage.boundleft || 300), Math.abs(ctx.stage.boundright || 300)) * 3 : STAGE_HALF,
+    boundleft: ctx.stage ? ctx.stage.boundleft : null, boundright: ctx.stage ? ctx.stage.boundright : null });
   G.match.phase = 'intro';
   G.matchPhase = 'intro';
   G.phaseT = 85;
   G.slowmo = 0; G.shake = 0;
   setHudPortraits(ctx);
   const roundNo = ctx.wins[0] + ctx.wins[1] + 1;
-  showAnnounce(ctx.training ? 'TRAINING' : ctx.mode === 'team' ? 'FIGHT!' : 'ROUND ' + roundNo, 72);
+  showAnnounce(ctx.training ? 'ALLENAMENTO' : 'ROUND ' + roundNo, 72);
   AudioSys.playMusic('fight', 'fight', ctx.stage && ctx.stage.bgmusic);
   refreshHud();
 }
@@ -2160,20 +2298,20 @@ function endMatchFlow(winner) {
     if (winner === 0) {
       ctx.arcade.idx++;
       if (ctx.arcade.idx >= ctx.arcade.ladder.length) {
-        showAnnounce('CAMPIONE! 🏆', 64);
+        showAnnounce('CAMPIONE!', 64);
         G.matchPhase = 'end'; G.phaseT = 260; G.endAction = () => showScreen('title');
         return;
       }
       ctx.teams[1] = [ctx.arcade.ladder[ctx.arcade.idx]];
       ctx.teamIdx = [0, 0]; ctx.wins = [0, 0]; ctx.carryLife = [null, null];
       ctx.stage = G.stages[Math.floor(Math.random() * G.stages.length)] || ctx.stage;
-      ctx.headline = 'ARCADE — STAGE ' + (ctx.arcade.idx + 1) + '/' + ctx.arcade.ladder.length;
+      ctx.headline = 'ARCADE - LIVELLO ' + (ctx.arcade.idx + 1) + '/' + ctx.arcade.ladder.length;
       startVersus(ctx);
       return;
     }
     // Arcade defeat: continue prompt.
     showAnnounce('CONTINUE?', 64);
-    flashHint('Enter: riprova contro ' + ctx.teams[1][0].name + ' · Esc: pausa/uscita');
+    flashHint('Enter: riprova contro ' + ctx.teams[1][0].name + ' - Esc: pausa/uscita');
     G.matchPhase = 'continue'; G.phaseT = 60 * 12;
     return;
   }
@@ -2193,8 +2331,8 @@ function updateMatch(inputP1, inputP2) {
   if (ctx.training) {
     if (G.dummyCycle) {
       G.dummyCycle = false;
-      m.dummyMode = m.dummyMode === 'stand' ? 'block' : m.dummyMode === 'block' ? 'cpu' : 'stand';
-      flashHint('Dummy: ' + (m.dummyMode === 'stand' ? 'fermo' : m.dummyMode === 'block' ? 'parata' : 'CPU'));
+      m.dummyMode = { stand: 'block', block: 'crouch', crouch: 'jump', jump: 'cpu', cpu: 'stand' }[m.dummyMode] || 'stand';
+      flashHint('Dummy: ' + ({ stand: 'fermo', block: 'parata', crouch: 'accovacciato', jump: 'salta', cpu: 'CPU' }[m.dummyMode]));
     }
     if (inputP1.pressed.start) {
       m.p[0].x = -270; m.p[1].x = 270; m.p[0].h = m.p[1].h = 0;
@@ -2219,7 +2357,7 @@ function updateMatch(inputP1, inputP2) {
       G.matchPhase = 'ko'; G.phaseT = 165; G.slowmo = 42;
       if (m.winner >= 0) { ctx.wins[m.winner]++; m.p[m.winner].wins = ctx.wins[m.winner]; }
       else { ctx.wins[0]++; ctx.wins[1]++; }
-      showAnnounce(m.koReason === 'KO' ? 'K.O.!' : 'TIME UP', 96);
+      showAnnounce(m.koReason === 'KO' ? 'K.O.!' : 'TEMPO SCADUTO', 72);
       AudioSys.sfx('ko');
       AudioSys.stopMusic();
     }
@@ -2298,13 +2436,17 @@ let camX = 0, camY = 0, camZoom = 1;
 function renderSync() {
   if (G.screen === 'match' && G.match) {
     const [a, b] = G.match.p;
-    const camLim = Math.max(0, (G.match.stageHalf || STAGE_HALF) - 370);
-    const mid = clamp((a.x + b.x) / 2, -camLim, camLim);
-    const targetZoom = 1;
+    const dist = Math.abs(b.x - a.x);
+    const targetZoom = clamp(820 / (dist + 380), 0.7, 1);
+    // MUGEN camera limits (asymmetric bounds, x3 localcoord), widened by zoom-out.
+    const zoomPad = (1 / targetZoom - 1) * 480;
+    const camMin = G.match.boundleft != null ? (G.match.boundleft + 160) * 3 - zoomPad : -600;
+    const camMax = G.match.boundright != null ? (G.match.boundright - 160) * 3 + zoomPad : 600;
+    const mid = clamp((a.x + b.x) / 2, Math.min(camMin, camMax), Math.max(camMin, camMax));
     const targetY = clamp(Math.max(a.h, b.h) - 210, 0, 130) * 0.45;
     camX = lerp(camX, mid, 0.08);
     camY = lerp(camY, targetY, 0.06);
-    camZoom = lerp(camZoom, targetZoom, 0.05);
+    camZoom = lerp(camZoom, targetZoom, targetZoom < camZoom ? 0.12 : 0.04);
     let shX = 0, shY = 0;
     if (G.shake > 0.2) {
       shX = (Math.random() - 0.5) * G.shake * 2;
@@ -2313,6 +2455,10 @@ function renderSync() {
     } else G.shake = 0;
     worldC.scale.set(camZoom);
     worldC.position.set(W / 2 - camX * camZoom + shX, currentGround + camY * camZoom + shY);
+    // Zoom the stage with the fighters, anchored at screen centre / ground.
+    bgC.scale.set(camZoom); fgC.scale.set(camZoom);
+    bgC.position.set(W / 2 * (1 - camZoom), currentGround * (1 - camZoom));
+    fgC.position.copyFrom(bgC.position);
     updateStageParallax(camX, camY, camZoom);
     syncFighter(a); syncFighter(b);
     syncProjectiles(G.match);
@@ -2404,7 +2550,11 @@ async function boot() {
   G.stages = normalizeStages(stagesRes.status === 'fulfilled' ? stagesRes.value : null, rosterStages);
   if (!G.stages.length) G.stages = FALLBACK_STAGES;
   G.loaded = true;
-
+  applyScreenSize();
+  const fsBtn = document.getElementById('fsBtn');
+  if (fsBtn) fsBtn.addEventListener('click', () => { AudioSys.init(); toggleFullscreen(); });
+  // Preload every small portrait in background so the grid never pops in.
+  G.roster.forEach(e => { loadPortrait(e, false); });
   showScreen('title');
 
   let acc = 0;
