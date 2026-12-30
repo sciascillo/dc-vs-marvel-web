@@ -496,6 +496,37 @@ def main():
             f.write(text)
         print("Passed char ref to animPrepare() in external/script/start.lua")
 
+    # Same version skew: data/system.zss has a "Reversal frame handling"
+    # block using the inRunState trigger and runState sctrl, neither of
+    # which the pinned engine's ZSS compiler knows, so compiling
+    # system.zss at boot fails with "data/system.zss:30: Invalid data:
+    # inrunstate" (main.lua:3765). The pinned engine's own system.zss
+    # has no reversal block; drop the whole block (it only re-runs
+    # state -1 on the first controllable frame after a hit state).
+    system_zss = os.path.join(game, "data", "system.zss")
+    with open(system_zss, encoding="utf-8", errors="replace") as f:
+        text = f.read()
+    reversal_old = (
+            "# Reversal frame handling\n"
+            "# If a player just got out of a hit state and regained control, execute their state -1 code again\n"
+            "# This allows them to counter attack on the first possible frame\n"
+            "if !isHelper && pauseTime = 0 {\n"
+            "\tif !inCustomState {\n"
+            "\t\tif !inRunState && time = 0 && ctrl && moveType = I && !map(_iksys_reversal_prevctrl) && map(_iksys_reversal_gothit) {\n"
+            "\t\t\trunState{value: -1}\n"
+            "\t\t}\n"
+            "\t}\n"
+            "\t# Update flags to compare them in the next frame\n"
+            "\tmap(_iksys_reversal_gothit) := moveType = H || stateNo = const(StateDownedGetHit_gettingUp);\n"
+            "\tmap(_iksys_reversal_prevctrl) := ctrl;\n"
+            "}\n"
+            "\n")
+    if reversal_old in text:
+        text = text.replace(reversal_old, "", 1)
+        with open(system_zss, "w", encoding="utf-8") as f:
+            f.write(text)
+        print("Removed reversal block from data/system.zss")
+
     # Keep the original credits inside the shipped content.
     for name in ("Credits.txt", "README AND CREDITS.txt"):
         src = os.path.join(game, name)
