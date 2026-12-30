@@ -28,7 +28,8 @@
   @media (pointer:coarse){#touch{display:flex}}
   body.touch-on #touch{display:flex}
   body.screen-large #wrap{width:min(1240px,98vw,calc((100dvh - 150px)*4/3))}
-  #wrap:fullscreen{width:100vw;height:100vh;aspect-ratio:auto;border-radius:0;outline:none}
+  #wrap:fullscreen{width:100vw;height:100vh;aspect-ratio:auto;border-radius:0;outline:none;display:flex;align-items:center;justify-content:center;background:#000}
+  #wrap:fullscreen canvas{width:min(100vw,133.333vh)!important;height:min(100vh,75vw)!important;flex:none}
   #bar{display:flex;gap:8px;align-items:center;justify-content:center;flex-wrap:wrap}
   #bar button{background:#1c1c34;color:#dfe9ff;border:2px solid #45457a;border-radius:999px;
     padding:8px 16px;font-weight:800;font-size:14px;cursor:pointer}
@@ -1140,7 +1141,7 @@ function wireKeyboard() {
   window.addEventListener('keydown', e => {
     AudioSys.init(); anyInteraction = true;
     if (['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown', 'Space'].includes(e.code)) e.preventDefault();
-    if (e.code === 'KeyF' && !e.repeat) { toggleFullscreen(); return; }
+    if (e.code === 'KeyF' && !e.repeat && !(G.mode==='versus2p' && (G.screen==='match'||G.screen==='select'))) { toggleFullscreen(); return; }
     if (e.code === 'KeyM' && !e.repeat) {
       AudioSys.muted = !AudioSys.muted; AudioSys.applyVolumes();
       flashHint(AudioSys.muted ? 'Audio disattivato (M)' : 'Audio attivo (M)');
@@ -1290,12 +1291,13 @@ async function loadPortrait(entry, big) {
   if (atlasTex && char.anims.idle) return frameTexture(atlasTex, char.anims.idle.frames[0]);
   return atlasTex;
 }
-const POSE_IDLE_IDS = new Set(['batman', 'flash', 'spiderman', 'martianmanhunter']);
 async function loadPose(entry) {
-  // Returns {tex, w, h} logical size for contain-scaling.
-  if (POSE_IDLE_IDS.has(entry.id)) {
+  // Full idle pose for every hero (big portraits are fragments for many).
+  // w/h are logical (srcScale-inflated); tex pixels may be smaller.
+  {
     const { char, atlasTexs } = await loadChar(entry);
-    const fr = char.anims.idle && char.anims.idle.frames.find(f => !f.blank);
+    const frames = (char.anims.idle && char.anims.idle.frames.filter(f => !f.blank)) || [];
+    const fr = frames.slice().sort((a,b)=>b.h-a.h)[0];
     const pageTex = atlasTexs && atlasTexs[fr ? fr.page || 0 : 0];
     if (fr && pageTex) return { tex: frameTexture(pageTex, fr), w: fr.w, h: fr.h };
   }
@@ -1521,8 +1523,9 @@ function applyScreenSize() {
 function toggleFullscreen() {
   const el = document.getElementById('wrap');
   try {
-    if (document.fullscreenElement) document.exitFullscreen();
-    else if (el && el.requestFullscreen) el.requestFullscreen();
+    const r = document.fullscreenElement ? document.exitFullscreen()
+      : (el && el.requestFullscreen ? el.requestFullscreen() : null);
+    if (r && r.catch) r.catch(()=>{});
   } catch (e) { /* unsupported */ }
 }
 function buildOptions() {
@@ -1742,7 +1745,7 @@ function updateSelBig(sprite, nameTxt, entry) {
     if (!pose || selBigToken[side] !== token) return;
     sprite.texture = pose.tex;
     const sc = Math.min(190 / pose.w, 205 / pose.h);
-    sprite.scale.set((side === 1 ? -1 : 1) * sc * (pose.tex.width / pose.w), sc * (pose.tex.height / pose.h));
+    sprite.scale.set((side === 1 ? -1 : 1) * sc * (pose.w / pose.tex.width), sc * (pose.h / pose.tex.height));
     sprite.visible = true;
   });
 }
@@ -1768,6 +1771,7 @@ function buildVersus() {
   vsModeTxt = txt('', 24, '#dfe6ff'); vsModeTxt.position.set(W / 2, 66);
   vsStageTxt = txt('', 20, '#9aa3c7'); vsStageTxt.position.set(W / 2, 104);
   versusC.addChild(vsNameL, vsNameR, vsModeTxt, vsStageTxt);
+  versusLoadingTxt = txt('CARICAMENTO...', 22, '#ffd94d'); versusLoadingTxt.position.set(W/2, H-36); versusC.addChild(versusLoadingTxt);
   versusC.visible = false;
   app.stage.addChild(versusC);
 }
@@ -1788,7 +1792,7 @@ function refreshVersus(ctx) {
       if (!pose) return;
       spr.texture = pose.tex;
       const sc = Math.min(330 / pose.w, 420 / pose.h);
-      spr.scale.set(flip * sc * (pose.tex.width / pose.w), sc * (pose.tex.height / pose.h));
+      spr.scale.set(flip * sc * (pose.w / pose.tex.width), sc * (pose.h / pose.tex.height));
       spr.visible = true;
     });
   });
@@ -1799,14 +1803,14 @@ let hudG, hudNameL, hudNameR, hudTimer, hudComboL, hudComboR, hudPortL, hudPortR
 function buildHud() {
   hudC = new PIXI.Container();
   hudG = new PIXI.Graphics(); hudC.addChild(hudG);
-  hudPortL = new PIXI.Sprite(PIXI.Texture.EMPTY); hudPortL.position.set(18, 14);
-  hudPortR = new PIXI.Sprite(PIXI.Texture.EMPTY); hudPortR.anchor.set(1, 0); hudPortR.position.set(W - 18, 14);
+  hudPortL = new PIXI.Sprite(PIXI.Texture.EMPTY); hudPortL.position.set(24, 14);
+  hudPortR = new PIXI.Sprite(PIXI.Texture.EMPTY); hudPortR.anchor.set(1, 0); hudPortR.position.set(W - 24, 14);
   hudC.addChild(hudPortL, hudPortR);
-  hudNameL = txt('', 21, '#fff', 'left'); hudNameL.position.set(84, 30);
-  hudNameR = txt('', 21, '#fff', 'right'); hudNameR.position.set(W - 84, 30);
+  hudNameL = txt('', 21, '#fff', 'left'); hudNameL.position.set(92, 30);
+  hudNameR = txt('', 21, '#fff', 'right'); hudNameR.position.set(W - 92, 30);
   hudTimer = txt('99', 44, '#ffd94d'); hudTimer.position.set(W / 2, 42);
-  hudComboL = txt('', 30, '#ffd94d', 'left'); hudComboL.position.set(30, 150);
-  hudComboR = txt('', 30, '#ffd94d', 'right'); hudComboR.position.set(W - 30, 150);
+  hudComboL = txt('', 30, '#ffd94d', 'left'); hudComboL.position.set(48, 150);
+  hudComboR = txt('', 30, '#ffd94d', 'right'); hudComboR.position.set(W - 48, 150);
   hudModeTxt = txt('', 14, '#cdd6ff'); hudModeTxt.position.set(W / 2, H - 22);
   hudC.addChild(hudNameL, hudNameR, hudTimer, hudComboL, hudComboR, hudModeTxt);
   announceTxt = txt('', 76, '#ffd94d');
@@ -1823,7 +1827,7 @@ function setHudPortraits(ctx) {
     if (!entry) return;
     loadPortrait(entry, false).then(tex => {
       if (!tex) return;
-      containSprite(spr, tex, 56, 56, 1);
+      containSprite(spr, tex, 52, 52, 1);
     });
   });
 }
@@ -1846,13 +1850,13 @@ function refreshHud() {
   const m = G.match, ctx = G.matchCtx;
   if (!m || !ctx) return;
   const [a, b] = m.p;
-  hudNameL.text = a.name.toUpperCase() + (ctx.teams[0].length > 1 ? '  (' + (ctx.teamIdx[0] + 1) + '/' + ctx.teams[0].length + ')' : '');
-  hudNameR.text = b.name.toUpperCase() + (ctx.teams[1].length > 1 ? '  (' + (ctx.teamIdx[1] + 1) + '/' + ctx.teams[1].length + ')' : '');
+  hudNameL.text = a.name.toUpperCase() + (ctx.teams[0].length > 1 ? ' ' + (ctx.teamIdx[0] + 1) + '/' + ctx.teams[0].length : '');
+  hudNameR.text = b.name.toUpperCase() + (ctx.teams[1].length > 1 ? ' ' + (ctx.teamIdx[1] + 1) + '/' + ctx.teams[1].length : '');
   hudTimer.text = ctx.training ? '--' : String(Math.max(0, Math.ceil(m.timerFrames / FPS)));
   hudTimer.style.fill = !ctx.training && m.timerFrames < 10 * FPS ? '#ff5a4d' : '#ffd94d';
   hudComboL.text = a.combo >= 2 && a.comboT > 0 ? a.combo + ' COLPI!' : '';
   hudComboR.text = b.combo >= 2 && b.comboT > 0 ? b.combo + ' COLPI!' : '';
-  fitText(hudNameL, 330, 21); fitText(hudNameR, 330, 21);
+  fitText(hudNameL, 300, 21); fitText(hudNameR, 300, 21); fitText(hudComboL,300,30); fitText(hudComboR,300,30);
   hudModeTxt.text = ctx.training
     ? 'Allenamento - dummy: ' + ({ stand: 'fermo', block: 'parata', crouch: 'accovacciato', jump: 'salta', cpu: 'CPU' }[m.dummyMode] || m.dummyMode)
       + ' (T cambia) - ultimo danno: ' + (m.lastDamage || 0) + ' - Enter reset - Esc pausa'
@@ -2093,14 +2097,14 @@ function showScreen(name) {
   if (name === 'select') { refreshSelectCells(); refreshSelect(); AudioSys.playMusic('select', 'select'); }
   if (name === 'versus') AudioSys.playMusic('versus', 'select');
 }
-function showAnnounce(str, size) {
+function showAnnounce(str, size, frames) {
   announceTxt.text = str;
   announceTxt.style.fontSize = size || 76;
   announceTxt.style.fill = str === 'FIGHT!' ? '#37d67a' : str.includes('KO') ? '#ff5a4d' : '#ffd94d';
   announceTxt.visible = true;
   announceTxt.alpha = 1;
   announceTxt.scale.set(1.7);
-  G.announceT = 95;
+  G.announceT = frames || 70; G.announceTotal = G.announceT;
 }
 const randomEntry = exclude => {
   const pool = G.roster.filter(c => !exclude || !exclude.includes(c.id));
@@ -2218,19 +2222,26 @@ function updateSelect(inputP1, inputP2) {
   if (p.start || p.lp || p.mp) confirmPick();
 }
 
-let versusT = 0, flowToken = 0;
+let versusT = 0, flowToken = 0, versusReady = null, versusLoadingTxt = null, versusIsReady = false;
 function startVersus(ctx) {
   G.matchCtx = ctx;
   versusT = 170;
   showScreen('versus');
   refreshVersus(ctx);
-  // Preload fighters + stage while the versus card is up.
-  loadChar(ctx.teams[0][ctx.teamIdx[0]]);
-  loadChar(ctx.teams[1][ctx.teamIdx[1]]);
-  buildStage(ctx.stage);
+  // Preload fighters + stage + portraits; versus cannot advance until ready
+  // (first Arcade match used to start with invisible fighters, shadows only).
+  if (versusLoadingTxt) versusLoadingTxt.visible = true;
+  versusIsReady = false;
+  versusReady = Promise.all([
+    loadChar(ctx.teams[0][ctx.teamIdx[0]]), loadChar(ctx.teams[1][ctx.teamIdx[1]]),
+    loadPortrait(ctx.teams[0][ctx.teamIdx[0]], false), loadPortrait(ctx.teams[1][ctx.teamIdx[1]], false),
+    buildStage(ctx.stage),
+  ]).then(()=>{ versusIsReady = true; if (versusLoadingTxt) versusLoadingTxt.visible=false; });
+  versusReady.catch(()=>{ versusIsReady = true; if (versusLoadingTxt) versusLoadingTxt.visible=false; });
 }
 function updateVersus(input) {
   if (input.pressed.pause) { flowToken++; AudioSys.sfx('back'); showScreen('title'); return; }
+  if (!versusIsReady) return; // wait preload, loading indicator visible
   if (--versusT <= 0 || input.pressed.start || input.pressed.lp) startRound();
 }
 
@@ -2238,7 +2249,8 @@ async function startRound() {
   const ctx = G.matchCtx;
   const token = ++flowToken;
   showScreen('match');
-  showAnnounce('CARICAMENTO...', 40);
+  showAnnounce('CARICAMENTO...', 40, 600);
+  if (versusReady) { try { await versusReady; } catch(e) {} }
   const [l, r] = await Promise.all([
     loadChar(ctx.teams[0][ctx.teamIdx[0]]),
     loadChar(ctx.teams[1][ctx.teamIdx[1]]),
@@ -2268,7 +2280,7 @@ async function startRound() {
   G.slowmo = 0; G.shake = 0;
   setHudPortraits(ctx);
   const roundNo = ctx.wins[0] + ctx.wins[1] + 1;
-  showAnnounce(ctx.training ? 'ALLENAMENTO' : 'ROUND ' + roundNo, 72);
+  showAnnounce(ctx.training ? 'ALLENAMENTO' : 'ROUND ' + roundNo, 72, 80);
   AudioSys.playMusic('fight', 'fight', ctx.stage && ctx.stage.bgmusic);
   refreshHud();
 }
@@ -2344,10 +2356,18 @@ function updateMatch(inputP1, inputP2) {
   if (G.matchPhase === 'intro') {
     stepMatch(m, [empty, empty]);
     if (--G.phaseT <= 0) {
-      m.phase = 'fight'; G.matchPhase = 'fight';
+      G.matchPhase = 'fightbanner'; G.phaseT = 34;
       m.p.forEach(f => { if (f.state === 'intro') f.state = 'idle'; });
-      showAnnounce('FIGHT!', 84);
+      showAnnounce('FIGHT!', 84, 34);
       AudioSys.sfx('fight');
+    }
+    return;
+  }
+  if (G.matchPhase === 'fightbanner') {
+    stepMatch(m, [empty, empty]);
+    if (--G.phaseT <= 0) {
+      m.phase = 'fight'; G.matchPhase = 'fight';
+      G.announceT = 0; if (announceTxt) announceTxt.visible = false;
     }
     return;
   }
@@ -2437,12 +2457,15 @@ function renderSync() {
   if (G.screen === 'match' && G.match) {
     const [a, b] = G.match.p;
     const dist = Math.abs(b.x - a.x);
-    const targetZoom = clamp(820 / (dist + 380), 0.7, 1);
+    const targetZoom = clamp(760 / (dist + 460), 0.42, 1);
     // MUGEN camera limits (asymmetric bounds, x3 localcoord), widened by zoom-out.
     const zoomPad = (1 / targetZoom - 1) * 480;
     const camMin = G.match.boundleft != null ? (G.match.boundleft + 160) * 3 - zoomPad : -600;
     const camMax = G.match.boundright != null ? (G.match.boundright - 160) * 3 + zoomPad : 600;
-    const mid = clamp((a.x + b.x) / 2, Math.min(camMin, camMax), Math.max(camMin, camMax));
+    let mid = clamp((a.x + b.x) / 2, Math.min(camMin, camMax), Math.max(camMin, camMax));
+    { const half = 480 / targetZoom - 90; // keep corner fighter on screen
+      const lo = Math.max(a.x, b.x) - half, hi = Math.min(a.x, b.x) + half;
+      if (lo <= hi) mid = clamp(mid, lo, hi); else mid = (a.x + b.x) / 2; }
     const targetY = clamp(Math.max(a.h, b.h) - 210, 0, 130) * 0.45;
     camX = lerp(camX, mid, 0.08);
     camY = lerp(camY, targetY, 0.06);
@@ -2470,7 +2493,7 @@ function renderSync() {
     G.announceT--;
     const s = lerp(announceTxt.scale.x, 1, 0.16);
     announceTxt.scale.set(s);
-    announceTxt.alpha = clamp(G.announceT / 30, 0, 1);
+    announceTxt.alpha = clamp(G.announceT / Math.min(24, G.announceTotal || 24), 0, 1);
     if (G.announceT === 0) announceTxt.visible = false;
   }
   if (hintT > 0 && --hintT === 0 && hintTxt) hintTxt.text = '';
@@ -2533,6 +2556,8 @@ async function boot() {
   FX.floater = spawnFloater;
 
   wireKeyboard(); wireTouch();
+  { const b=document.getElementById('fsBtn'); if(b){ b.addEventListener('click',()=>{AudioSys.init();toggleFullscreen();});
+    document.addEventListener('fullscreenchange',()=>{ b.textContent=document.fullscreenElement?'Esci da schermo intero':'Schermo intero'; }); } }
   window.addEventListener('pointerdown', () => { AudioSys.init(); anyInteraction = true; });
   window.addEventListener('keydown', e => { if (e.code === 'KeyT') G.dummyCycle = true; });
 
@@ -2551,8 +2576,6 @@ async function boot() {
   if (!G.stages.length) G.stages = FALLBACK_STAGES;
   G.loaded = true;
   applyScreenSize();
-  const fsBtn = document.getElementById('fsBtn');
-  if (fsBtn) fsBtn.addEventListener('click', () => { AudioSys.init(); toggleFullscreen(); });
   // Preload every small portrait in background so the grid never pops in.
   G.roster.forEach(e => { loadPortrait(e, false); });
   showScreen('title');
