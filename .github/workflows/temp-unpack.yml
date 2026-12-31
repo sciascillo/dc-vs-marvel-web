@@ -1,0 +1,35 @@
+name: temp-unpack
+on:
+  workflow_dispatch:
+  push:
+    paths: ['.github/workflows/temp-unpack.yml']
+permissions:
+  contents: write
+jobs:
+  unpack:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Unpack fixed4 publish zip
+        run: |
+          set -e
+          curl -fsSL -o /tmp/publish.zip "https://github.com/sciascillo/dc-vs-marvel-web/releases/download/temp-ikemen-fixed4/ultimate-fight-ikemen-publish-fixed4.zip"
+          ls -l /tmp/publish.zip
+          unzip -l /tmp/publish.zip
+          rm -rf /tmp/unpacked && mkdir -p /tmp/unpacked
+          unzip -o /tmp/publish.zip -d /tmp/unpacked
+          echo '--- unpacked tree ---'
+          find /tmp/unpacked -maxdepth 3 -print | sort
+          echo '--- .github diff vs repo (if any) ---'
+          diff -ru .github /tmp/unpacked/.github || true
+          for entry in /tmp/unpacked/*; do
+            base=$(basename "$entry")
+            if [ "$base" = ".github" ]; then continue; fi
+            cp -a "$entry" .
+          done
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -A
+          git status --short
+          git commit -m "Publish fixed4 Ikemen web build (menu-stable/select42/match/KO/audio)" || echo "nothing to commit"
+          git push
