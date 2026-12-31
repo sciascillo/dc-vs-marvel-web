@@ -47,10 +47,35 @@ def set_cfg(cfg,key,val):
     return cfg.rstrip()+"\n"+f"{key} = {val}\n"
 # BootLoadingMode=2: menus immediately, assets stream in background/on demand.
 # (0 would preload every portrait/palette/stage preview before the menu.)
-for k,v in [("Motif","data/system.def"),("BootLoadingMode","2"),
-            ("GameWidth","960"),("GameHeight","720"),("UiRepeatDelay","12"),("AILevel","4")]:
+# fixed5: BootLoadingMode=1 waits for portrait/palette/stage preload before
+# select (mode 2 + disabled queue left 31/42 portraits blank and stale
+# highlight sprite/label mismatches). Debug overlay off, lighter rendering
+# for WASM FPS (no model shadows/interpolation, capped explods/helpers).
+for k,v in [("Motif","data/system.def"),("BootLoadingMode","1"),
+            ("GameWidth","960"),("GameHeight","720"),("UiRepeatDelay","12"),
+            ("AllowDebugMode","0"),("AllowDebugKeys","0"),("RendererDebugMode","0"),
+            ("GameSpeed","0"),("Framerate","60"),("VSync","0"),
+            ("EnableModelShadow","0"),("TickInterpolation","0"),
+            ("AfterImageMax","128"),("ExplodMax","128"),("HelperMax","32"),
+            ("ProjectileMax","64"),("PaletteMax","16"),("TextMax","64"),
+            ("VsScreenLoading","0"),("TurnsLoading","0"),("SampleRate","22050"),
+            ("RGBSpriteBilinearFilter","0"),("WindowScaleMode","0"),
+            ("FightAspectWidth","4"),("FightAspectHeight","3"),("KeepAspect","1")]:
     cfg=set_cfg(cfg,k,v)
-assert re.search(r"(?m)^BootLoadingMode\s*=\s*2\s*$",cfg), "BootLoadingMode!=2 in shipped config"
+# Remap keys section-aware: P1 arrows + A/S/D/Q/W/E, Enter=Start;
+# P2 numpad (no overlap with P1 letters).
+def set_key(cfg,section,key,val):
+    pat=rf"(?ms)(^\[{section}\].*?^{key}\s*=)[^\n]*"
+    if re.search(pat,cfg): return re.sub(pat,rf"\g<1> {val}",cfg,count=1)
+    return cfg
+for k,v in [("up","UP"),("down","DOWN"),("left","LEFT"),("right","RIGHT"),
+            ("a","a"),("b","s"),("c","d"),("x","q"),("y","w"),("z","e"),("start","RETURN")]:
+    cfg=set_key(cfg,"Keys_P1",k,v)
+for k,v in [("up","KP_8"),("down","KP_5"),("left","KP_4"),("right","KP_6"),
+            ("a","KP_1"),("b","KP_2"),("c","KP_3"),("x","KP_7"),("y","KP_9"),("z","KP_0"),("start","r")]:
+    cfg=set_key(cfg,"Keys_P2",k,v)
+assert re.search(r"(?m)^BootLoadingMode\s*=\s*1\s*$",cfg), "BootLoadingMode!=1 in shipped config"
+assert re.search(r"(?m)^AllowDebugMode\s*=\s*0\s*$",cfg), "debug mode still allowed"
 (out/"save").mkdir(exist_ok=True); (out/"save/config.ini").write_text(cfg)
 def patch(path,fn):
     p=out/path
@@ -101,9 +126,17 @@ def sysdef(t):
     t=re.sub(r"(?mi)^\s*teammenu\.itemname\.simul\s*=.*","teammenu.itemname.simul = Simul",t)
     t=re.sub(r"(?mi)^\s*teammenu\.itemname\.turns\s*=.*","teammenu.itemname.turns = Turns",t)
     t=re.sub(r"(?mi)^\s*teammenu\.itemname\.tag\s*=.*","teammenu.itemname.tag = Tag",t)
-    # add Enter (return) to *.done.key lines lacking it
-    t=re.sub(r"(?mi)^(\s*[\w.]*\.done\.key\s*=\s*)(.*)$",
-             lambda m:m.group(1)+m.group(2)+( "" if "return" in m.group(2) else ", return"),t)
+    # Title menu fit inside 240p localcoord (OPTIONS/QUIT were cropped):
+    t=re.sub(r"(?mi)^\s*menu\.pos\s*=.*","menu.pos = 159,124",t)
+    t=re.sub(r"(?mi)^\s*menu\.item\.spacing\s*=.*","menu.item.spacing = 0, 13",t)
+    t=re.sub(r"(?mi)^\s*menu\.window\.visibleitems\s*=.*","menu.window.visibleitems = 7",t)
+    # done.key values are BUTTON names (a/b/c/x/y/z/s/m), not keyboard keys:
+    # Enter is the Start button "s" (Keys_P1 start=RETURN). "return" was a no-op.
+    def done_s(m):
+        vals=[v.strip() for v in m.group(2).split(",") if v.strip() and v.strip().lower()!="return"]
+        if "s" not in vals: vals.append("s")
+        return m.group(1)+", ".join(vals)
+    t=re.sub(r"(?mi)^(\s*[\w.]*\.done\.key\s*=\s*)(.*)$",done_s,t)
     return t
 patch("data/system.def",sysdef)
 # select.def: drop missing stages, normalize backslashes
@@ -123,12 +156,7 @@ for p in (out/"data").glob("*.zss"): p.write_text(zss(p.read_text(errors="ignore
 sp=out/"data/system.zss"
 if sp.exists():
     lines=sp.read_text(errors="ignore").splitlines()
-    _lines=[l for l in lines if "inRunState" not in l and "runState" not in l]
-    _kept=[]; _depth=0
-    for _l in _lines:
-        if _l.strip()=="}" and _depth==0: continue  # orphan closure from removed runState block
-        _depth+=_l.count("{")-_l.count("}"); _kept.append(_l)
-    sp.write_text(chr(10).join(_kept)+chr(10))
+    sp.write_text("\n".join(l for l in lines if "inRunState" not in l and "runState" not in l))
 # Stage defs: spr/model must be the BARE filename. The engine resolves them
 # relative to the stage def's own directory first (stage.go LoadFile dirs
 # [def, "", "data/"] -> SearchFile tries stages/<spr>), so spr=stages/X.sff
@@ -163,11 +191,8 @@ for rel in ["external/script/main.lua","external/script/start.lua"]:
     if not p.exists(): continue
     t=p.read_text(errors="ignore")
     t=t.replace("\tstartPreloads()","\tif startPreloads then startPreloads() end")
-    # Lighten boot: do not queue low-priority preload of ALL 42 chars + stages
-    # (each preload hydrates the whole .sff over Range = hundreds of MB in the
-    # background). Highlighted char/stage still boosts via f_preloadBoost*.
-    t=t.replace("\t\tmain.f_queueAllPreloadsLow()",
-                "\t\t-- main.f_queueAllPreloadsLow() disabled: lazy boot, preload on highlight")
+    # fixed5: keep queueAllPreloadsLow ENABLED with BootLoadingMode=1 so all
+    # 42 portraits load before select (disabling it left blank/stale cells).
     t=t.replace("not motifIsInherited(offsetKey)","not (motifIsInherited and motifIsInherited(offsetKey))")
     t=t.replace("local path = resolveCharDef(def)","local path = resolveCharDef and resolveCharDef(def) or def")
     t=t.replace("local path = resolveStageDef(def)","local path = resolveStageDef and resolveStageDef(def) or def")

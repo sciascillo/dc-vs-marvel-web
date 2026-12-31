@@ -37,7 +37,10 @@
 		display: block;
 		background: #000;
 		width: min(960px,100vw,calc((100dvh - 28px)*4/3));
-		height: min(720px,calc(100dvh - 28px),calc(100vw*3/4));
+		height: auto;
+		aspect-ratio: 4 / 3;
+		max-height: calc(100dvh - 28px);
+		object-fit: contain;
 	}
 	#overlay {
 		position: fixed;
@@ -121,6 +124,6 @@
 <script>if("serviceWorker" in navigator)navigator.serviceWorker.register("sw.js").catch(()=>{});
 // Migration: a config.ini saved by an older build (localStorage /save/ mirror)
 // overrides the shipped save/config.ini at mount. Drop it unless it already
-// has the fast-boot settings, so BootLoadingMode=2/motif/960x720 take effect.
-try{for(const k of Object.keys(localStorage)){if(!k.endsWith("/save/config.ini"))continue;let t="";try{t=atob(localStorage.getItem(k)||"")}catch(e){}if(!/BootLoadingMode\s*=\s*2/.test(t)||t.includes("ikemen1")||/GameWidth\s*=\s*1280/.test(t))localStorage.removeItem(k)}}catch(e){}</script></body>
+// has fixed5 settings (BootLoadingMode=1 portraits, debug off, remapped keys).
+try{for(const k of Object.keys(localStorage)){if(!k.endsWith("/save/config.ini"))continue;let t="";try{t=atob(localStorage.getItem(k)||"")}catch(e){}if(!/BootLoadingMode\s*=\s*1/.test(t)||!/AllowDebugMode\s*=\s*0/.test(t)||t.includes("ikemen1")||/GameWidth\s*=\s*1280/.test(t))localStorage.removeItem(k)}}catch(e){}</script></body>
 </html>
