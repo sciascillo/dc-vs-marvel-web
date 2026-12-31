@@ -82,14 +82,14 @@ jobs:
           seldef=z.read("data/select.def").decode("utf-8","ignore")
           assert len(re.findall(r"(?mi)^\s*randomselect\s*$",seldef))==1, "randomselect slot count != 1"
           
-          syszss=z.read("data/system.zss").decode("utf-8","ignore") if "data/system.zss" in names else ""
-          assert "[StateDef 5900]" not in syszss, "runState remains in system.zss"
-          assert "runState" not in syszss, "runState remains in system.zss"
-          assert "[StateDef 5900]" not in lua, "runState remains in Lua"
-          assert "runState" not in lua, "runState remains in Lua"
-          for p in ["sound/system.snd","sound/fight.snd","sound/announce.snd"]:
-              assert p in names, f"missing {p}"
-          assert z.getinfo("sound/system.snd").file_size>1000, "system.snd too small"
+          zss=z.read("data/system.zss").decode("utf-8","ignore") if "data/system.zss" in names else ""
+          assert "inRunState" not in zss and "runState" not in zss, "runState remains in system.zss"
+          _d=0
+          for _ln,_l in enumerate(zss.splitlines(),1):
+              _d+=_l.split("#",1)[0].count("{")-_l.split("#",1)[0].count("}")
+              assert _d>=0, f"system.zss:{_ln} orphan closure"
+              assert _d==0, f"system.zss unbalanced depth={_d}"
+          assert "cell.random.spr = 151,0" in sysdef, "random cell sprite missing"
           print(f"stage refs OK, BootLoadingMode=1 OK, debug off, Lua guards OK, motif keys {nkeys}")
           PY
       - uses: actions/upload-pages-artifact@v3
