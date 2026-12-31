@@ -1,0 +1,21 @@
+name: temp-unpack
+on:
+  push:
+    branches: [main]
+    paths: ['ultimate-fight-ikemen-publish-fixed7.zip']
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  unpack:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: |
+          unzip -o ultimate-fight-ikemen-publish-fixed7.zip
+          rm ultimate-fight-ikemen-publish-fixed7.zip
+          git config user.name github-actions
+          git config user.email github-actions@github.com
+          git add -A
+          git commit -m "Publish fixed7 Ikemen zip contents"
+          git push
