@@ -40,7 +40,7 @@ jobs:
           assert any(n.startswith("chars/Superman/") for n in names), "Superman missing - demo shipped"
           assert size>500_000_000, f"content.zip too small {size} - demo shipped, boot panic"
           cfg=z.read("save/config.ini").decode("utf-8","ignore")
-          assert re.search(r"(?m)^BootLoadingMode\s*=\s*2\s*$",cfg), "BootLoadingMode!=2 shipped"
+          assert re.search(r"(?m)^BootLoadingMode\s*=\s*1\s*$",cfg), "BootLoadingMode!=1 shipped"
           # Stage spr/model must be bare filenames resolving inside stages/
           # (stages/stages/... double-prefix boot crash regression guard)
           bad=[]
@@ -59,7 +59,7 @@ jobs:
           for good in ["motif.select_info.cancel.key","menu.random.key"]:
               assert good in lua, f"fixed4 guard: {good} missing from Lua"
           assert re.search(r"(?m)^AILevel\s*=\s*4\s*$",cfg), "AILevel!=4 shipped (menu-stable guard)"
-          print("stage refs OK, BootLoadingMode=2 OK, fixed4 Lua guards OK, AILevel=4 OK, prefixes OK")
+          print("stage refs OK, BootLoadingMode=1 OK, fixed4 Lua guards OK, AILevel=4 OK, prefixes OK")
           PY
       - uses: actions/upload-pages-artifact@v3
         with: {path: fiiight/web}
