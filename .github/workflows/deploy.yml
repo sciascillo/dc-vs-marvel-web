@@ -81,6 +81,15 @@ jobs:
           assert not re.search(r"(?mi)^\s*p[12]\.palmenu\.done\.key\s*=.*\bs\b",sysdef), "palmenu.done contains s"
           seldef=z.read("data/select.def").decode("utf-8","ignore")
           assert len(re.findall(r"(?mi)^\s*randomselect\s*$",seldef))==1, "randomselect slot count != 1"
+          
+          syszss=z.read("data/system.zss").decode("utf-8","ignore") if "data/system.zss" in names else ""
+          assert "[StateDef 5900]" not in syszss, "runState remains in system.zss"
+          assert "runState" not in syszss, "runState remains in system.zss"
+          assert "[StateDef 5900]" not in lua, "runState remains in Lua"
+          assert "runState" not in lua, "runState remains in Lua"
+          for p in ["sound/system.snd","sound/fight.snd","sound/announce.snd"]:
+              assert p in names, f"missing {p}"
+          assert z.getinfo("sound/system.snd").file_size>1000, "system.snd too small"
           print(f"stage refs OK, BootLoadingMode=1 OK, debug off, Lua guards OK, motif keys {nkeys}")
           PY
       - uses: actions/upload-pages-artifact@v3
