@@ -17,13 +17,11 @@ jobs:
           gh release download temp-ikemen-fixed6 --pattern 'ultimate-fight-ikemen-publish-fixed6.zip' --dir /tmp/dl
           mkdir -p /tmp/pkg
           unzip -o /tmp/dl/ultimate-fight-ikemen-publish-fixed6.zip -d /tmp/pkg
-          find /tmp/pkg -maxdepth 3 -type f | sort
           SRC=$(find /tmp/pkg -maxdepth 3 -type d -name scripts | head -1 | xargs dirname)
-          echo "SRC=$SRC"
-          test -f "$SRC/scripts/prepare_content.py"
-          test -f "$SRC/web/main.js"
-          test -f "$SRC/.github/workflows/deploy.yml"
-          rsync -a "$SRC"/ ./
+          echo '===DEPLOY DIFF START==='
+          diff -u .github/workflows/deploy.yml "$SRC/.github/workflows/deploy.yml" || true
+          echo '===DEPLOY DIFF END==='
+          rsync -a --exclude '.github' "$SRC"/ ./
           git config user.name 'github-actions[bot]'
           git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
           git add -A
