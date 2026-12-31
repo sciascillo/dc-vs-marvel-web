@@ -7,7 +7,8 @@ Usage: prepare_content.py <fiiight_dir>
 import hashlib, os, re, shutil, subprocess, sys, urllib.request, pathlib
 URL="https://www.mediafire.com/file/tmpni9uv3k77cbl/DC_vs._Marvel__IKENB.rar/file"
 SIZE=735959583; SHA="b65fa0c79e5396d1d88e7b6ae3b809fd81ec3a2bbf35360a212a890e0b39e606"
-fiiight=pathlib.Path(sys.argv[1]).resolve(); work=pathlib.Path("work-dl"); work.mkdir(exist_ok=True)
+fiiight=pathlib.Path(sys.argv[1]).resolve(); work=pathlib.Path("work-dl").resolve(); work.mkdir(exist_ok=True)
+assert work not in fiiight.parents and fiiight not in work.parents, f"work-dl {work} overlaps fiiight {fiiight}"
 rar=work/"game.rar"
 if not rar.exists() or rar.stat().st_size!=SIZE:
     # MediaFire direct link resolution (same approach as original download script)
@@ -20,6 +21,7 @@ if not rar.exists() or rar.stat().st_size!=SIZE:
     with op.open(m.group(1)) as r, open(rar,"wb") as f: shutil.copyfileobj(r,f,1<<20)
 assert rar.stat().st_size==SIZE, rar.stat().st_size
 h=hashlib.sha256(rar.read_bytes()).hexdigest(); assert h==SHA,h
+shutil.rmtree(work/"x",ignore_errors=True)  # fresh extraction, no stale/duplicate tree
 subprocess.run(["unrar","x","-o+","-idq",str(rar),str(work/"x")+"/"],check=True)
 roots=[p for p in (work/"x").iterdir() if p.is_dir()]; assert len(roots)==1,roots
 game=roots[0]; out=fiiight/"content"
@@ -206,9 +208,11 @@ for marker in ["if startPreloads then startPreloads() end",                     
                "motif.select_info.cell.left.key",                               # #20
                "motif.select_info.cell.right.key",
                "motif.select_info.cell.up.key",
-               "motif.select_info.cell.down.key"]:
+               "motif.select_info.cell.down.key",
+               "menu.random.key"]:  # palmenu random (menu=palmenu), NOT teammenu.random
     assert marker in _both, f"Lua guard missing: {marker}"
-for bad in ["teammenu.cancel.key","select_info.stage.previous.key",
+# teammenu.cancel/random do not exist in pinned motif schema
+for bad in ["teammenu.cancel.key","teammenu.random.key","select_info.stage.previous.key",
             "select_info.stage.next.key","select_info.stage.skip"]:
     assert bad not in _both, f"unguarded motif key path remains: {bad}"
 assert not re.search(r"(?m)^\s*a = animPrepare\(a\)$",_both), "animPrepare(a) unguarded remains"
@@ -219,6 +223,11 @@ print(f"Lua guards OK, motif keys merged: {_nkeys}")
 total=sum(p.stat().st_size for p in out.rglob("*") if p.is_file())
 nfiles=sum(1 for p in out.rglob("*") if p.is_file())
 print(f"overlay {total/1e6:.0f} MB, {nfiles} files")
+_top={d.name for d in out.iterdir()}
+assert _top<={"chars","data","stages","sound","font","external","save"}, f"unexpected overlay top-level {_top}"
+assert not (out/"work-dl").exists() and not (out/"content").exists(), "nested work-dl/content duplicate in overlay"
+assert 1000<=nfiles<=1800, f"overlay file count insane {nfiles} (expected ~1294)"
+assert total<=1_100_000_000, f"overlay too large {total} (expected ~1022MB)"
 # Hard fail instead of silently shipping fiiight demo content (32MB, boot panic main.go:159)
 for req in ["data/system.def","data/select.def","save/config.ini","external/script/main.lua","external/script/start.lua"]:
     assert (out/req).exists(), f"missing overlay {req}"
