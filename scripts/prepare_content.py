@@ -123,7 +123,10 @@ for p in (out/"data").glob("*.zss"): p.write_text(zss(p.read_text(errors="ignore
 sp=out/"data/system.zss"
 if sp.exists():
     lines=sp.read_text(errors="ignore").splitlines()
-    sp.write_text("\n".join(l for l in lines if "inRunState" not in l and "runState" not in l))
+    exec("kept=[];depth=0
+for _l in lines:
+ if _l.strip()=='}' and depth==0: continue
+ depth+=_l.count('{')-_l.count('}');kept.append(_l)");sp.write_text("\n".join(l for l in lines if "inRunState" not in l and "runState" not in l))
 # Stage defs: spr/model must be the BARE filename. The engine resolves them
 # relative to the stage def's own directory first (stage.go LoadFile dirs
 # [def, "", "data/"] -> SearchFile tries stages/<spr>), so spr=stages/X.sff
