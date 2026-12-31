@@ -1,0 +1,37 @@
+name: temp-fix
+on:
+  workflow_dispatch:
+  push:
+    paths: ['.github/workflows/temp-fix.yml']
+permissions:
+  contents: write
+jobs:
+  fix:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Repair prepare_content zss patch
+        run: |
+          python3 - <<'PY'
+          import re,pathlib
+          p=pathlib.Path('scripts/prepare_content.py')
+          s=p.read_text()
+          good='''    _lines=[l for l in lines if "inRunState" not in l and "runState" not in l]
+              _kept=[]; _depth=0
+              for _l in _lines:
+                  if _l.strip()=="}" and _depth==0: continue  # orphan closure from removed runState block
+                  _depth+=_l.count("{")-_l.count("}"); _kept.append(_l)
+              sp.write_text(chr(10).join(_kept)+chr(10))
+          '''
+          s2,n=re.subn(r'    exec\("kept=\[\].*?sp\.write_text\(.*?\n',good,s,flags=re.S)
+          print('replacements',n)
+          assert n==1
+          p.write_text(s2)
+          PY
+          python3 -m py_compile scripts/prepare_content.py && echo SYNTAX_OK
+          git diff
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add scripts/prepare_content.py
+          git commit -m "Repair system.zss orphan-closure patch (boot crash)"
+          git push
