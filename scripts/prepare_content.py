@@ -51,7 +51,7 @@ def set_cfg(cfg,key,val):
 # select (mode 2 + disabled queue left 31/42 portraits blank and stale
 # highlight sprite/label mismatches). Debug overlay off, lighter rendering
 # for WASM FPS (no model shadows/interpolation, capped explods/helpers).
-for k,v in [("Motif","data/system.def"),("BootLoadingMode","1"),
+for k,v in [("Motif","data/system.def"),("BootLoadingMode","1"),("AILevel","4"),
             ("GameWidth","960"),("GameHeight","720"),("UiRepeatDelay","12"),
             ("AllowDebugMode","0"),("AllowDebugKeys","0"),("RendererDebugMode","0"),
             ("GameSpeed","0"),("Framerate","60"),("VSync","0"),
@@ -156,7 +156,14 @@ for p in (out/"data").glob("*.zss"): p.write_text(zss(p.read_text(errors="ignore
 sp=out/"data/system.zss"
 if sp.exists():
     lines=sp.read_text(errors="ignore").splitlines()
-    sp.write_text("\n".join(l for l in lines if "inRunState" not in l and "runState" not in l))
+    kept=[];depth=0;removed=0
+    for l in lines:
+        if "inRunState" in l or "runState" in l: continue
+        st=l.strip()
+        if st=="}" and depth==0: removed+=1; continue
+        kept.append(l); depth+=l.count("{")-l.count("}")
+    assert depth==0 and removed<=1,(depth,removed)
+    sp.write_text("\n".join(kept))
 # Stage defs: spr/model must be the BARE filename. The engine resolves them
 # relative to the stage def's own directory first (stage.go LoadFile dirs
 # [def, "", "data/"] -> SearchFile tries stages/<spr>), so spr=stages/X.sff
