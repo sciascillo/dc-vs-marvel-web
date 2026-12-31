@@ -114,7 +114,7 @@
 	<div id="status">Starting&hellip;</div>
 	<pre id="error"></pre>
 </div>
-<div id="credit"><a href="https://github.com/ikemen-engine/Ikemen-GO">Ikemen GO</a> MIT &middot; fan game non commerciale, crediti agli autori originali &middot; <a href="https://github.com/mathmati/fiiight">browser port</a></div>
+<!-- fixed6: no credit/debug footer over logo/menu (credits in README) -->
 <script src="wasm_exec.js"></script>
 <script src="fs-shim.js"></script>
 <script src="main.js"></script>
@@ -124,6 +124,6 @@
 <script>if("serviceWorker" in navigator)navigator.serviceWorker.register("sw.js").catch(()=>{});
 // Migration: a config.ini saved by an older build (localStorage /save/ mirror)
 // overrides the shipped save/config.ini at mount. Drop it unless it already
-// has fixed5 settings (BootLoadingMode=1 portraits, debug off, remapped keys).
+// has fixed6 settings (BootLoadingMode=1 portraits, debug off, remapped keys).
 try{for(const k of Object.keys(localStorage)){if(!k.endsWith("/save/config.ini"))continue;let t="";try{t=atob(localStorage.getItem(k)||"")}catch(e){}if(!/BootLoadingMode\s*=\s*1/.test(t)||!/AllowDebugMode\s*=\s*0/.test(t)||t.includes("ikemen1")||/GameWidth\s*=\s*1280/.test(t))localStorage.removeItem(k)}}catch(e){}</script></body>
 </html>

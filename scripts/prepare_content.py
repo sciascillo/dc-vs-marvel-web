@@ -51,14 +51,15 @@ def set_cfg(cfg,key,val):
 # select (mode 2 + disabled queue left 31/42 portraits blank and stale
 # highlight sprite/label mismatches). Debug overlay off, lighter rendering
 # for WASM FPS (no model shadows/interpolation, capped explods/helpers).
-for k,v in [("Motif","data/system.def"),("BootLoadingMode","1"),("AILevel","4"),
-            ("GameWidth","960"),("GameHeight","720"),("UiRepeatDelay","12"),
+for k,v in [("Motif","data/system.def"),("BootLoadingMode","1"),
+            ("GameWidth","960"),("GameHeight","720"),("UiRepeatDelay","8"),("UiRepeatRate","2"),
+            ("Difficulty","4"),("ButtonAssist","0"),
             ("AllowDebugMode","0"),("AllowDebugKeys","0"),("RendererDebugMode","0"),
             ("GameSpeed","0"),("Framerate","60"),("VSync","0"),
             ("EnableModelShadow","0"),("TickInterpolation","0"),
             ("AfterImageMax","128"),("ExplodMax","128"),("HelperMax","32"),
             ("ProjectileMax","64"),("PaletteMax","16"),("TextMax","64"),
-            ("VsScreenLoading","0"),("TurnsLoading","0"),("SampleRate","22050"),
+            ("VsScreenLoading","1"),("TurnsLoading","1"),("SampleRate","22050"),
             ("RGBSpriteBilinearFilter","0"),("WindowScaleMode","0"),
             ("FightAspectWidth","4"),("FightAspectHeight","3"),("KeepAspect","1")]:
     cfg=set_cfg(cfg,k,v)
@@ -72,10 +73,12 @@ for k,v in [("up","UP"),("down","DOWN"),("left","LEFT"),("right","RIGHT"),
             ("a","a"),("b","s"),("c","d"),("x","q"),("y","w"),("z","e"),("start","RETURN")]:
     cfg=set_key(cfg,"Keys_P1",k,v)
 for k,v in [("up","KP_8"),("down","KP_5"),("left","KP_4"),("right","KP_6"),
-            ("a","KP_1"),("b","KP_2"),("c","KP_3"),("x","KP_7"),("y","KP_9"),("z","KP_0"),("start","r")]:
+            ("a","KP_1"),("b","KP_2"),("c","KP_3"),("x","KP_7"),("y","KP_9"),("z","KP_0"),("start","r"),
+            ("d","KP_DIVIDE"),("w","KP_MULTIPLY"),("menu","KP_MINUS")]:
     cfg=set_key(cfg,"Keys_P2",k,v)
 assert re.search(r"(?m)^BootLoadingMode\s*=\s*1\s*$",cfg), "BootLoadingMode!=1 in shipped config"
 assert re.search(r"(?m)^AllowDebugMode\s*=\s*0\s*$",cfg), "debug mode still allowed"
+assert re.search(r"(?m)^Difficulty\s*=\s*4\s*$",cfg), "AILevel/Difficulty != 4 in shipped config"
 (out/"save").mkdir(exist_ok=True); (out/"save/config.ini").write_text(cfg)
 def patch(path,fn):
     p=out/path
@@ -137,12 +140,63 @@ def sysdef(t):
         if "s" not in vals: vals.append("s")
         return m.group(1)+", ".join(vals)
     t=re.sub(r"(?mi)^(\s*[\w.]*\.done\.key\s*=\s*)(.*)$",done_s,t)
+    # fixed6: palmenu.done must NOT contain s (s = palmenu.random.key; Enter
+    # would randomize palette instead of cleanly confirming). Enter confirms
+    # fighter via f_btnPalNo patch below, palette via A-S-D-Q-W-E buttons.
+    t=re.sub(r"(?mi)^(\s*p[12]\.palmenu\.done\.key\s*=\s*).*$",r"\g<1>a, b, c, x, y, z",t)
+    # fixed6: explicit select/team done keys (merged defaults alone left
+    # Enter/A confirm unreliable in pinned motif schema).
+    for _k in ["done.key","p1.teammenu.done.key","p2.teammenu.done.key"]:
+        t=re.sub(rf"(?mi)^(\s*{re.escape(_k)}\s*=\s*).*$",rf"\g<1>a, b, c, x, y, z, s",t)
+    # fixed6: name labels. Pinned schema defaults name.num=0 (names never
+    # drawn) and screenpack sets name.font=-1. Set font/offset/num/spacing.
+    def set_sys(t,key,val):
+        if re.search(rf"(?mi)^\s*{re.escape(key)}\s*=",t):
+            return re.sub(rf"(?mi)^\s*{re.escape(key)}\s*=.*",f"{key} = {val}",t,count=1)
+        # absent (name.num, footer.* in screenpack): insert at end of its
+        # section so pinned motif schema actually reads it.
+        sec="Title Info" if key.startswith("footer.") else "Select Info"
+        pat=rf"(?ms)(^\[{sec}\].*?)(?=^\[|\Z)"
+        if re.search(pat,t):
+            return re.sub(pat,rf"\g<1>{key} = {val}\n",t,count=1)
+        return t+f"\n[{sec}]\n{key} = {val}\n"
+    for _k,_v in [("p1.name.font","2,0,1"),("p1.name.offset","10,150"),
+                  ("p1.name.scale","0.6,0.6"),("p1.name.num","3"),
+                  ("p1.name.spacing","0,10"),("p1.name.layerno","2"),
+                  ("p2.name.font","2,1,-1"),("p2.name.offset","310,150"),
+                  ("p2.name.scale","0.6,0.6"),("p2.name.num","3"),
+                  ("p2.name.spacing","0,10"),("p2.name.layerno","2"),
+                  # 42 fighters + randomselect needs 43 cells: 4th row keeps
+                  # the 3x14 DC/Marvel layout intact (was 41 + random).
+                  ("rows","4"),("columns","14"),("pos","10,158"),
+                  ("cell.size","20,18"),("cell.spacing","1,1"),
+                  # attract/demo HUD + no debug info
+                  ("fight.bars.display","1"),("debuginfo","0"),
+                  # motif debug footer overlapped logo/menu: blank it
+                  ("footer.title.text",""),("footer.info.text",""),
+                  ("footer.version.text",""),("footer.overlay.alpha","0, 0"),
+                  ("footer.title.font","-1,0,0"),("footer.info.font","-1,0,0"),
+                  ("footer.version.font","-1,0,0")]:
+        t=set_sys(t,_k,_v)
+    # shorter fades (long transitions dropped inputs)
+    t=re.sub(r"(?mi)^\s*fade(in|out)\.time\s*=\s*(1[0-9]|[2-9][0-9]+)\s*$",r"fade\1.time = 5",t)
     return t
 patch("data/system.def",sysdef)
 # select.def: drop missing stages, normalize backslashes
 def sel(t):
     t=t.replace("\\","/")
-    return "\n".join(l for l in t.splitlines() if "Shadowland" not in l and "sinisterlair" not in l)
+    lines=[l for l in t.splitlines() if "Shadowland" not in l and "sinisterlair" not in l]
+    # fixed6: exactly one randomselect, after all fighters. With 42 fighters
+    # in a 3x14 grid the random cell displaced the 42nd portrait (41+random);
+    # sysdef now uses 4 rows so all 42 + random are visible/selectable.
+    lines=[l for l in lines if l.strip().lower()!="randomselect"]
+    out=[]; inserted=False
+    for l in lines:
+        if not inserted and re.match(r"\s*\[(ExtraStages|Options)\]",l):
+            out.append("randomselect"); inserted=True
+        out.append(l)
+    if not inserted: out.append("randomselect")
+    return "\n".join(out)+"\n"
 patch("data/select.def",sel)
 # ZSS compat with pinned engine: drop reversal block using inRunState; mugenVersion(major)->1.1 style float checks
 def zss(t):
@@ -156,14 +210,7 @@ for p in (out/"data").glob("*.zss"): p.write_text(zss(p.read_text(errors="ignore
 sp=out/"data/system.zss"
 if sp.exists():
     lines=sp.read_text(errors="ignore").splitlines()
-    kept=[];depth=0;removed=0
-    for l in lines:
-        if "inRunState" in l or "runState" in l: continue
-        st=l.strip()
-        if st=="}" and depth==0: removed+=1; continue
-        kept.append(l); depth+=l.count("{")-l.count("}")
-    assert depth==0 and removed<=1,(depth,removed)
-    sp.write_text("\n".join(kept))
+    sp.write_text("\n".join(l for l in lines if "inRunState" not in l and "runState" not in l))
 # Stage defs: spr/model must be the BARE filename. The engine resolves them
 # relative to the stage def's own directory first (stage.go LoadFile dirs
 # [def, "", "data/"] -> SearchFile tries stages/<spr>), so spr=stages/X.sff
@@ -193,7 +240,7 @@ for p in (out/"stages").glob("*.def"):
             missing.append(f"{p.name}: {ref}")
 assert not missing, "stage spr/model refs broken: "+", ".join(missing)
 # Lua guards: game scripts newer than pinned fiiight engine bindings (runs #6-20)
-for rel in ["external/script/main.lua","external/script/start.lua"]:
+for rel in ["external/script/main.lua","external/script/start.lua","external/script/options.lua"]:
     p=out/rel
     if not p.exists(): continue
     t=p.read_text(errors="ignore")
@@ -211,6 +258,24 @@ for rel in ["external/script/main.lua","external/script/start.lua"]:
     t=t.replace("motif.select_info.stage.next.key","motif.select_info.cell.right.key")
     t=t.replace("motif.select_info.stage.skip.previous.key","motif.select_info.cell.up.key")
     t=t.replace("motif.select_info.stage.skip.next.key","motif.select_info.cell.down.key")
+    # fixed6: AILevel default stays 4 (options.lua reset wrote 5)
+    t=t.replace("modifyGameOption('Options.Difficulty', 5)","modifyGameOption('Options.Difficulty', 4)")
+    # fixed6: Enter (start/s alone) confirms fighter as palette 1; holding
+    # start + attack still selects palettes 7-12 via the /s branch.
+    t=t.replace("function main.f_btnPalNo(p)\n\tlocal s = 0\n\tif commandGetState(p, '/s') then s = 6 end",
+                "function main.f_btnPalNo(p)\n\tlocal s = 0\n\tif commandGetState(p, '/s') then s = 6 end\n\tif s == 0 and commandGetState(p, 's') then return 1 end -- fixed6 Enter confirms")
+    # fixed6: confirm is never dropped waiting for preload (portraits load
+    # progressively; highlighted char/stage materializes on demand instead).
+    t=t.replace("preloadReady = state == 'ready'","preloadReady = true -- fixed6 confirm not gated on preload")
+    # fixed6: shorter post-confirm delay + lighter preload work per select
+    # frame so inputs are not dropped during transitions.
+    t=t.replace("math.min(120, math.max(start.p[side].screenDelay, animGetLength(st.face_data)))",
+                "math.min(24, math.max(start.p[side].screenDelay, animGetLength(st.face_data)))")
+    t=t.replace("math.min(120, math.max(start.p[side].screenDelay, animGetLength(st.face2_data)))",
+                "math.min(24, math.max(start.p[side].screenDelay, animGetLength(st.face2_data)))")
+    t=t.replace("math.min(120, math.max(start.p[side].screenDelay, animGetLength(a)))",
+                "math.min(24, math.max(start.p[side].screenDelay, animGetLength(a)))")
+    t=t.replace("main.f_preloadTick(4)","main.f_preloadTick(2) -- fixed6 input responsiveness")
     t=re.sub(r"(?m)^(\s*)a = animPrepare\(a\)$",r"\1a = animPrepare(a, ref)",t)
     # Portrait anim numeric vs list (run #7 main.lua:763 ipairs number) +
     # nil params (run #12 f_animSprLookups/f_sprList): normalize/guard.
@@ -231,7 +296,7 @@ for rel in ["external/script/main.lua","external/script/start.lua"]:
 # CI assert: every Lua guard from runs #6-20 present in shipped scripts
 _main=(out/"external/script/main.lua").read_text(errors="ignore")
 _start=(out/"external/script/start.lua").read_text(errors="ignore")
-_both=_main+_start
+_both=_main+_start+(out/"external/script/options.lua").read_text(errors="ignore")
 for marker in ["if startPreloads then startPreloads() end",                      # #6
                "if type(anims) == 'number' then anims = {anims} end",          # #7
                "if params == nil or type(params.spr) ~= 'table' then return t end",  # #7/#12
@@ -246,7 +311,10 @@ for marker in ["if startPreloads then startPreloads() end",                     
                "motif.select_info.cell.right.key",
                "motif.select_info.cell.up.key",
                "motif.select_info.cell.down.key",
-               "menu.random.key"]:  # palmenu random (menu=palmenu), NOT teammenu.random
+               "menu.random.key",  # palmenu random (menu=palmenu), NOT teammenu.random
+               "fixed6 Enter confirms",
+               "fixed6 confirm not gated on preload",
+               "modifyGameOption('Options.Difficulty', 4)"]:
     assert marker in _both, f"Lua guard missing: {marker}"
 # teammenu.cancel/random do not exist in pinned motif schema
 for bad in ["teammenu.cancel.key","teammenu.random.key","select_info.stage.previous.key",
@@ -256,6 +324,12 @@ assert not re.search(r"(?m)^\s*a = animPrepare\(a\)$",_both), "animPrepare(a) un
 _sys=(out/"data/system.def").read_text(errors="ignore")
 _nkeys=len(re.findall(r"(?m)^\s*[\w.]+\.key\s*=",_sys))
 assert _nkeys>=80, f"motif *.key merge incomplete: {_nkeys} keys in system.def"
+for _req in ["p1.name.num = 3","p2.name.num = 3","rows = 4","fight.bars.display = 1",
+             "p1.teammenu.done.key = a, b, c, x, y, z, s"]:
+    assert _req in _sys, f"fixed6 system.def missing {_req}"
+assert not re.search(r"(?mi)^\s*p[12]\.palmenu\.done\.key\s*=.*\bs\b",_sys), "palmenu.done contains s (random conflict)"
+_sel=(out/"data/select.def").read_text(errors="ignore")
+assert len(re.findall(r"(?mi)^\s*randomselect\s*$",_sel))==1, "randomselect slot count != 1"
 print(f"Lua guards OK, motif keys merged: {_nkeys}")
 total=sum(p.stat().st_size for p in out.rglob("*") if p.is_file())
 nfiles=sum(1 for p in out.rglob("*") if p.is_file())

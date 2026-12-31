@@ -133,8 +133,8 @@ window.__ikemenBootLog = [];
 function showControlsHint() {
 	if (window.matchMedia && window.matchMedia("(pointer: coarse)").matches) return;
 	const el = document.createElement("div");
-	el.textContent = "Enter = confirm/start · Arrows = move · Z X C / A S D = attack · Esc = back · F8 = load game";
-	el.style.cssText = "position:fixed;left:50%;bottom:2.2rem;transform:translateX(-50%);" +
+	el.textContent = "Enter/A = confirm · Arrows = move · A S D / Q W E = attack · Esc = back";
+	el.style.cssText = "position:fixed;left:50%;top:.6rem;transform:translateX(-50%);" +
 		"background:rgba(10,10,14,.85);color:#ddd;padding:.55em 1.1em;border-radius:2em;" +
 		"font:14px/1.4 system-ui,sans-serif;z-index:40;pointer-events:none;transition:opacity .6s;white-space:nowrap";
 	document.body.appendChild(el);
