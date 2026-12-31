@@ -48,7 +48,7 @@ def set_cfg(cfg,key,val):
 # BootLoadingMode=2: menus immediately, assets stream in background/on demand.
 # (0 would preload every portrait/palette/stage preview before the menu.)
 for k,v in [("Motif","data/system.def"),("BootLoadingMode","2"),
-            ("GameWidth","960"),("GameHeight","720"),("UiRepeatDelay","12")]:
+            ("GameWidth","960"),("GameHeight","720"),("UiRepeatDelay","12"),("AILevel","4")]:
     cfg=set_cfg(cfg,k,v)
 assert re.search(r"(?m)^BootLoadingMode\s*=\s*2\s*$",cfg), "BootLoadingMode!=2 in shipped config"
 (out/"save").mkdir(exist_ok=True); (out/"save/config.ini").write_text(cfg)
