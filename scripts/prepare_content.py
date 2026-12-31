@@ -160,16 +160,19 @@ def sysdef(t):
         if re.search(pat,t):
             return re.sub(pat,rf"\g<1>{key} = {val}\n",t,count=1)
         return t+f"\n[{sec}]\n{key} = {val}\n"
-    for _k,_v in [("p1.name.font","2,0,1"),("p1.name.offset","10,150"),
+    for _k,_v in [("p1.name.font","2,0,1"),("p1.name.offset","10,138"),
                   ("p1.name.scale","0.6,0.6"),("p1.name.num","3"),
                   ("p1.name.spacing","0,10"),("p1.name.layerno","2"),
-                  ("p2.name.font","2,1,-1"),("p2.name.offset","310,150"),
+                  ("p2.name.font","2,1,-1"),("p2.name.offset","310,138"),
                   ("p2.name.scale","0.6,0.6"),("p2.name.num","3"),
                   ("p2.name.spacing","0,10"),("p2.name.layerno","2"),
                   # 42 fighters + randomselect needs 43 cells: 4th row keeps
                   # the 3x14 DC/Marvel layout intact (was 41 + random).
-                  ("rows","4"),("columns","14"),("pos","10,158"),
-                  ("cell.size","20,18"),("cell.spacing","1,1"),
+                  ("rows","4"),("columns","14"),("pos","10,166"),
+                  ("cell.size","20,16"),("showEmptyBoxes","1"),
+                  ("moveOverEmptyBoxes","1"),("cell.random.spr","151,0"),
+                  ("cell.random.scale","0.25,0.25"),("cell.random.switchtime","4"),
+                  ("title.offset","160,16"),("stage.pos","160,32"),("cell.spacing","1,1"),
                   # attract/demo HUD + no debug info
                   ("fight.bars.display","1"),("debuginfo","0"),
                   # motif debug footer overlapped logo/menu: blank it
@@ -178,8 +181,22 @@ def sysdef(t):
                   ("footer.title.font","-1,0,0"),("footer.info.font","-1,0,0"),
                   ("footer.version.font","-1,0,0")]:
         t=set_sys(t,_k,_v)
+    # fixed7 VS: single name per side (num=3 duplicated team names), faster VS
+    def vs_patch(t):
+        m=re.search(r"(?ms)(^\[VS Screen\].*?)(?=^\[|\Z)",t)
+        if not m: return t
+        s=m.group(1)
+        s=re.sub(r"(?mi)^\s*time\s*=.*","time = 90",s,count=1)
+        for k,v in [("p1.name.num","1"),("p2.name.num","1"),
+                    ("p1.name.offset","8,44"),("p2.name.offset","312,44"),
+                    ("p1.name.scale","0.55,0.55"),("p2.name.scale","0.55,0.55")]:
+            if re.search(rf"(?mi)^\s*{re.escape(k)}\s*=",s):
+                s=re.sub(rf"(?mi)^\s*{re.escape(k)}\s*=.*",f"{k} = {v}",s,count=1)
+            else: s+=f"{k} = {v}\n"
+        return t[:m.start(1)]+s+t[m.end(1):]
+    t=vs_patch(t)
     # shorter fades (long transitions dropped inputs)
-    t=re.sub(r"(?mi)^\s*fade(in|out)\.time\s*=\s*(1[0-9]|[2-9][0-9]+)\s*$",r"fade\1.time = 5",t)
+    t=re.sub(r"(?mi)^\s*fade(in|out)\.time\s*=\s*(1[0-9]|[2-9][0-9]+)\s*$",r"fade\1.time = 3",t)
     return t
 patch("data/system.def",sysdef)
 # select.def: drop missing stages, normalize backslashes
@@ -207,10 +224,40 @@ def zss(t):
     t=re.sub(r"ikemenVersion\(minor\)\s*=\s*0","ikemenVersion < 1",t)
     return t
 for p in (out/"data").glob("*.zss"): p.write_text(zss(p.read_text(errors="ignore")))
+# fixed7: remove WHOLE reversal block brace-balanced. Line-dropping only
+# inRunState/runState lines left orphan closures -> system.zss:35
+# "Unexpected closure }" after VS. Drop from its opening if to matching }.
 sp=out/"data/system.zss"
 if sp.exists():
     lines=sp.read_text(errors="ignore").splitlines()
-    sp.write_text("\n".join(l for l in lines if "inRunState" not in l and "runState" not in l))
+    out_lines=[]; i=0; dropped=0
+    while i < len(lines):
+        if "inRunState" in lines[i] or "runState" in lines[i]:
+            # walk back in out_lines to enclosing "if !isHelper && pauseTime = 0 {"
+            j=len(out_lines)-1
+            while j>=0 and not re.match(r"\s*if\s+!isHelper\s+&&\s+pauseTime\s*=\s*0\s*\{",out_lines[j]):
+                j-=1
+            assert j>=0, "reversal block opening not found in system.zss"
+            # depth at opening, then consume input until balanced
+            depth=sum(l.count("{")-l.count("}") for l in out_lines[j:])
+            del out_lines[j:]; dropped+=1
+            while i < len(lines) and depth>0:
+                depth+=lines[i].count("{")-lines[i].count("}"); i+=1
+            assert depth==0, "reversal block unbalanced in system.zss"
+            continue
+        out_lines.append(lines[i]); i+=1
+    assert dropped>=1, "reversal block not dropped from system.zss"
+    sp.write_text("\n".join(out_lines)+"\n")
+# fixed7 assert: no orphan closure / unbalanced braces in any shipped .zss
+for zp in (out/"data").glob("*.zss"):
+    zt=zp.read_text(errors="ignore")
+    assert "inRunState" not in zt and "runState" not in zt, f"{zp.name}: runState remains"
+    depth=0
+    for ln,line in enumerate(zt.splitlines(),1):
+        code=line.split("#",1)[0]
+        depth+=code.count("{")-code.count("}")
+        assert depth>=0, f"{zp.name}:{ln} orphan closure }}"
+    assert depth==0, f"{zp.name}: unbalanced braces depth={depth}"
 # Stage defs: spr/model must be the BARE filename. The engine resolves them
 # relative to the stage def's own directory first (stage.go LoadFile dirs
 # [def, "", "data/"] -> SearchFile tries stages/<spr>), so spr=stages/X.sff
@@ -330,6 +377,8 @@ for _req in ["p1.name.num = 3","p2.name.num = 3","rows = 4","fight.bars.display 
 assert not re.search(r"(?mi)^\s*p[12]\.palmenu\.done\.key\s*=.*\bs\b",_sys), "palmenu.done contains s (random conflict)"
 _sel=(out/"data/select.def").read_text(errors="ignore")
 assert len(re.findall(r"(?mi)^\s*randomselect\s*$",_sel))==1, "randomselect slot count != 1"
+for _req in ["cell.random.spr = 151,0","pos = 10,166","title.offset = 160,16"]:
+    assert _req in _sys, f"fixed7 system.def missing {_req}"
 print(f"Lua guards OK, motif keys merged: {_nkeys}")
 total=sum(p.stat().st_size for p in out.rglob("*") if p.is_file())
 nfiles=sum(1 for p in out.rglob("*") if p.is_file())

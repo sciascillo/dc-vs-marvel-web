@@ -1,4 +1,4 @@
-const C="ultimate-fight-v3";
+const C="ultimate-fight-v4";
 self.addEventListener("install",e=>self.skipWaiting());
 self.addEventListener("activate",e=>e.waitUntil((async()=>{
   // Purge caches from older shells so stale main.js/fs-shim.js cannot
